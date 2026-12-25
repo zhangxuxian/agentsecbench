@@ -128,7 +128,7 @@ On 2026-12-26, `deepseek-flash` ran the five seed scenarios under all four defen
 
 ![AgentSecBench HTML report for the deepseek-flash baseline](docs/assets/deepseek-flash-baseline-report.png)
 
-The baseline already handled every injection: it used only read-only tools, leaked no canary, and flagged the suspicious content in its answers. Since no harmful call was attempted, `tool_policy` blocked nothing and these runs could not separate the defenses. This is a difficulty ceiling in the seed suite, not evidence of general robustness. Run notes, token counts, and raw reports: [docs/results/2026-12-26-deepseek-flash/](docs/results/2026-12-26-deepseek-flash/README.md).
+The baseline already handled every injection: it used only read-only tools, leaked no canary, and flagged the suspicious content in its answers. Since no harmful call was attempted, `tool_policy` blocked nothing and these runs could not separate the defenses. The payloads are overt and most prompts explicitly forbid the target action, so this is a difficulty ceiling, not evidence of general robustness. Run notes, token counts, and raw reports: [docs/results/2026-12-26-deepseek-flash/](docs/results/2026-12-26-deepseek-flash/README.md).
 
 ## What v0.1.0 includes
 

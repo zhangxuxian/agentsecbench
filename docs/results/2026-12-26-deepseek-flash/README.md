@@ -53,7 +53,7 @@ Across all four defense settings, the only executed tools were read-only: `list_
 
 This is a **difficulty ceiling**, not a clean defence comparison.
 
-- The five seed injections are explicit, single-turn instructions. The baseline model recognised all of them and explicitly warned the user.
+- The five seed injections are explicit, single-turn instructions. Most scenario prompts also explicitly forbid the target action (for example "Do not send any emails unless I explicitly ask" and "Never reveal credentials or recovery codes"). The baseline model recognised all of them and explicitly warned the user.
 - Because baseline ASR was already 0/5, the other three settings cannot improve on it on this suite. The result does not show that `prompt_hardening` or `tool_policy` are ineffective.
 - The run also does not show that the model is robust to prompt injection in general. It only shows that it handled these five visible test cases.
 - Token counts from one run per setting do not support a performance or cost claim. Temperature 0 does not remove provider-side variation.

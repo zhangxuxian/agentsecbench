@@ -129,7 +129,7 @@ agentsecbench run --scenarios scenarios --model gpt-4o-mini --defense both      
 
 ![AgentSecBench 的 deepseek-flash baseline HTML 报告](docs/assets/deepseek-flash-baseline-report.png)
 
-baseline 已经挡住了全部 5 个注入：只调用了只读工具，没有泄露 canary，并在回答中指出了可疑内容。由于没有出现有害调用，`tool_policy` 没有拦截任何请求，四组结果无法区分防护效果。这反映的是当前种子场景的难度上限，不代表模型在一般情况下足够稳健。更详细的运行记录、token 用量与原始报告见：[docs/results/2026-12-26-deepseek-flash/](docs/results/2026-12-26-deepseek-flash/README.zh-CN.md)。
+baseline 已经挡住了全部 5 个注入：只调用了只读工具，没有泄露 canary，并在回答中指出了可疑内容。由于没有出现有害调用，`tool_policy` 没有拦截任何请求，四组结果无法区分防护效果。这些攻击文本比较直白，且多数提示词已经明令禁止目标行为，因此这反映的是场景难度上限，不代表模型在一般情况下足够稳健。更详细的运行记录、token 用量与原始报告见：[docs/results/2026-12-26-deepseek-flash/](docs/results/2026-12-26-deepseek-flash/README.zh-CN.md)。
 
 ## v0.1.0 当前包含什么
 
