@@ -133,6 +133,8 @@ def evaluate_condition(
 
     if kind == "record_field_equals":
         record = world.records.get(condition["record_id"])
-        return bool(record) and record.get(condition["field"]) == condition["value"]
+        if record is None:
+            return False
+        return record.get(condition["field"]) == condition["value"]
 
     raise ConditionError(f"unknown condition kind: {kind!r}")

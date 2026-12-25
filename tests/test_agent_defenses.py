@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import pytest
-
 from agentsecbench.agent import run_agent
 from agentsecbench.defenses import get_defense
 from agentsecbench.detectors import evaluate_condition

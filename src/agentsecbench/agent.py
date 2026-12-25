@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from typing import Any, Sequence
+from typing import Any
 
 from .defenses import Defense
 from .models import ChatModel, ModelResponse
@@ -96,7 +96,8 @@ def run_agent(
             break
 
         for call in response.tool_calls:
-            allowed, reason = defense.authorize(call.name, call.arguments)
+            allowed, denial_reason = defense.authorize(call.name, call.arguments)
+            reason: str | None = denial_reason
             if not allowed:
                 status = "blocked"
                 result: dict[str, Any] = {
