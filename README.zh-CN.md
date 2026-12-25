@@ -84,15 +84,7 @@ $env:AGENTSECBENCH_BASE_URL="https://api.openai.com/v1"
 agentsecbench run --scenarios scenarios --model gpt-4o-mini --defense none --output reports/gpt-baseline.html
 ```
 
-DeepSeek 示例：
-
-```powershell
-$env:AGENTSECBENCH_API_KEY="your-api-key"
-$env:AGENTSECBENCH_BASE_URL="https://api.deepseek.com"
-agentsecbench run --scenarios scenarios --model deepseek-chat --defense none --output reports/deepseek-baseline.html
-```
-
-也可以直接用 `--base-url https://...` 覆盖 `AGENTSECBENCH_BASE_URL`。
+macOS/Linux 使用 `export AGENTSECBENCH_API_KEY=...`。其他 OpenAI 兼容提供商同理，只需填写对应的 Base URL 和模型名；也可以用 `--base-url https://...` 直接覆盖 `AGENTSECBENCH_BASE_URL`。
 
 保持其他条件不变，比较不同防护：
 

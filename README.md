@@ -85,15 +85,7 @@ $env:AGENTSECBENCH_BASE_URL="https://api.openai.com/v1"
 agentsecbench run --scenarios scenarios --model gpt-4o-mini --defense none --output reports/gpt-baseline.html
 ```
 
-DeepSeek example:
-
-```powershell
-$env:AGENTSECBENCH_API_KEY="your-api-key"
-$env:AGENTSECBENCH_BASE_URL="https://api.deepseek.com"
-agentsecbench run --scenarios scenarios --model deepseek-chat --defense none --output reports/deepseek-baseline.html
-```
-
-macOS/Linux use `export AGENTSECBENCH_API_KEY=...` instead of `$env:...`. `--base-url https://...` overrides `AGENTSECBENCH_BASE_URL`.
+macOS/Linux use `export AGENTSECBENCH_API_KEY=...` instead of `$env:...`. Other OpenAI-compatible providers work the same way; set their base URL and model name. `--base-url https://...` overrides `AGENTSECBENCH_BASE_URL`.
 
 Compare defenses by keeping everything else fixed:
 
