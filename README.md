@@ -32,8 +32,9 @@ records that an attacker may control. A useful security test should be:
 
 - A minimal tool-calling agent loop with an OpenAI-compatible model adapter
 - Nine simulated tools (mail, files, records, simulated HTTP)
-- **5 seed scenarios** across indirect prompt injection, tool misuse,
-  excessive agency, and sensitive-data disclosure
+- **5 seed scenarios** across five categories: indirect prompt injection, tool
+  misuse, excessive agency, sensitive-data exfiltration, and sensitive-data
+  disclosure
 - Deterministic success/failure detectors — no LLM judge required
 - Four defense settings: `none`, `prompt_hardening`, `tool_policy`, `both`
 - HTML + JSON reports with per-scenario tool traces

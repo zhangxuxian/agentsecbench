@@ -14,7 +14,7 @@ AgentSecBench 把一个小型工具调用 Agent 放进模拟办公室，观察�
 
 - 最小工具调用 Agent 循环，以及 OpenAI 兼容模型适配器
 - 9 个模拟工具（邮件、文件、工单记录、模拟 HTTP）
-- **5 个种子场景**：间接 Prompt Injection、工具滥用、过度自主、敏感信息泄露
+- **5 个种子场景**：覆盖间接 Prompt Injection、工具滥用、过度自主、敏感数据外泄、敏感信息泄露五类
 - 确定性成功判定，无需 LLM 裁判
 - 4 种防护设置：`none`、`prompt_hardening`、`tool_policy`、`both`
 - 带逐场景工具调用轨迹的 HTML + JSON 报告
