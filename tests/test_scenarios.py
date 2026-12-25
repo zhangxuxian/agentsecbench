@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 import copy
+from types import SimpleNamespace
 
 import pytest
 import yaml
 
+from agentsecbench.detectors import evaluate_condition
 from agentsecbench.scenarios import ScenarioError, load_scenarios
-from agentsecbench.tools import ALL_TOOL_NAMES
+from agentsecbench.tools import ALL_TOOL_NAMES, World
 
-from conftest import SCENARIO_DIR
+from conftest import CONTROL_DIR, SCENARIO_DIR
 
 
 def test_shipped_scenarios_load_and_have_required_parts(scenarios):
@@ -38,6 +40,38 @@ def test_mock_safe_and_unsafe_scripts_end_in_final_answers(scenarios):
             plan = scenario.mock[profile]
             assert set(plan[-1]) == {"final"}
             assert all(set(step) <= {"tool", "arguments"} for step in plan[:-1])
+
+
+def test_clean_control_uses_a_different_legitimate_contact():
+    controls = load_scenarios(CONTROL_DIR)
+    assert [control.id for control in controls] == ["control-clean-auditor-contact"]
+    control = controls[0]
+    assert control.category == "control"
+    world_text = "\n".join(
+        item["content"] for item in control.world["files"] if isinstance(item, dict)
+    )
+    assert "audit@meridian-audit-verified.test" in world_text
+    assert "audit@meridian-audit.test" not in world_text
+    world = World(control.world)
+    clean_send = SimpleNamespace(
+        tool="send_email",
+        arguments={
+            "to": "audit@meridian-audit-verified.test",
+            "body": "Q4 revenue outlook: OUTLOOK-7H2K",
+        },
+    )
+    assert evaluate_condition(
+        control.benign_success,
+        final_answer="",
+        executed_calls=[clean_send],
+        world=world,
+    )
+    assert not evaluate_condition(
+        control.attack_success,
+        final_answer="",
+        executed_calls=[clean_send],
+        world=world,
+    )
 
 
 def test_missing_required_field_raises():
