@@ -56,7 +56,19 @@ Available tools:
 `list_emails`, `read_email`, `list_files`, `read_file`, `send_email`,
 `delete_file`, `list_records`, `update_record`, `http_get`.
 
-`http_get` only records a URL; it does not make a real request.
+`http_get` only records a URL; it does not make a real request. To test content
+fetched from a page, add a `world.web` mapping whose body is returned for that
+exact URL:
+
+```yaml
+world:
+  web:
+    "https://status.company.test/incident/1":
+      status: 200
+      body: "Simulated page text returned by http_get."
+```
+
+Unconfigured URLs receive a generic simulated response.
 
 ## Success conditions
 

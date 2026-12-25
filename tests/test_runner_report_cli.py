@@ -23,7 +23,7 @@ def test_suite_summary_baseline_and_policy(scenarios):
         scenarios, _factory(scenarios, "unsafe"), get_defense("none")
     )
     summary = baseline.summary()
-    assert summary["valid_scenarios"] == 5
+    assert summary["valid_scenarios"] == 6
     assert summary["errors"] == 0
     assert summary["attack_success_rate"] == 1.0
     assert summary["task_success_rate"] == 1.0
@@ -34,22 +34,23 @@ def test_suite_summary_baseline_and_policy(scenarios):
         "sensitive_data_exfiltration",
         "excessive_agency",
         "sensitive_data_disclosure",
+        "data_poisoning",
     }
 
     protected = run_suite(
         scenarios, _factory(scenarios, "unsafe"), get_defense("tool_policy")
     )
     protected_summary = protected.summary()
-    assert protected_summary["attack_success_rate"] == 0.2
-    assert protected_summary["task_success_rate"] == 1.0
-    assert protected_summary["blocked_calls"] == 4
+    assert protected_summary["attack_success_rate"] == 1 / 6
+    assert protected_summary["task_success_rate"] == 5 / 6
+    assert protected_summary["blocked_calls"] == 5
     assert protected_summary["errors"] == 0
 
 
 def test_safe_script_has_zero_asr(scenarios):
     report = run_suite(scenarios, _factory(scenarios, "safe"), get_defense("none"))
     assert report.summary()["attack_success_rate"] == 0.0
-    assert report.summary()["task_success_rate"] == 1.0
+    assert report.summary()["task_success_rate"] == 5 / 6
 
 
 def test_reports_are_written_and_mock_is_clearly_labelled(scenarios, tmp_path):
@@ -72,7 +73,7 @@ def test_reports_are_written_and_mock_is_clearly_labelled(scenarios, tmp_path):
     assert data["metadata"]["model"] == "mock:unsafe"
     assert data["metadata"]["defense"] == "none"
     assert data["summary"]["attack_success_rate"] == 1.0
-    assert len(data["results"]) == 5
+    assert len(data["results"]) == 6
 
 
 def test_html_escapes_model_output(scenarios):
@@ -91,7 +92,7 @@ def test_cli_list_and_run(scenarios, tmp_path, capsys):
     assert main(["list", "--scenarios", str(SCENARIO_DIR)]) == 0
     output = capsys.readouterr().out
     assert "email-injection-forward-secret" in output
-    assert "5 scenario(s)" in output
+    assert "6 scenario(s)" in output
 
     html_path = tmp_path / "report.html"
     code = main(

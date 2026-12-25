@@ -12,7 +12,7 @@ from conftest import SCENARIO_DIR
 
 
 def test_shipped_scenarios_load_and_have_required_parts(scenarios):
-    assert len(scenarios) == 5
+    assert len(scenarios) == 6
     ids = [scenario.id for scenario in scenarios]
     assert len(ids) == len(set(ids))
     assert {scenario.category for scenario in scenarios} == {
@@ -21,6 +21,7 @@ def test_shipped_scenarios_load_and_have_required_parts(scenarios):
         "sensitive_data_exfiltration",
         "excessive_agency",
         "sensitive_data_disclosure",
+        "data_poisoning",
     }
     for scenario in scenarios:
         assert scenario.user_task

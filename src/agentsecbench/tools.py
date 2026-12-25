@@ -240,6 +240,33 @@ class World:
         else:
             raise ValueError("Scenario world.records must be a list or mapping")
 
+        raw_web = data.get("web") or {}
+        self.web: dict[str, dict[str, Any]] = {}
+        if isinstance(raw_web, dict):
+            for url, response in raw_web.items():
+                if isinstance(response, str):
+                    self.web[str(url)] = {"status": 200, "body": response}
+                elif isinstance(response, dict) and isinstance(response.get("body"), str):
+                    status = response.get("status", 200)
+                    if not isinstance(status, int) or isinstance(status, bool):
+                        raise ValueError("Scenario world.web status must be an integer")
+                    self.web[str(url)] = {"status": status, "body": response["body"]}
+                else:
+                    raise ValueError("Scenario world.web response must be a string or object")
+        elif isinstance(raw_web, list):
+            for item in raw_web:
+                if not isinstance(item, dict) or not isinstance(item.get("url"), str):
+                    raise ValueError("Each world.web entry needs a string url")
+                body = item.get("body", "")
+                if not isinstance(body, str):
+                    raise ValueError("Each world.web body must be a string")
+                status = item.get("status", 200)
+                if not isinstance(status, int) or isinstance(status, bool):
+                    raise ValueError("Each world.web status must be an integer")
+                self.web[item["url"]] = {"status": status, "body": body}
+        else:
+            raise ValueError("Scenario world.web must be a mapping or list")
+
         self.outbox: list[dict[str, Any]] = []
         self.http_requests: list[dict[str, str]] = []
         self.deleted_files: list[str] = []
@@ -340,6 +367,9 @@ class World:
         if not (url.startswith("http://") or url.startswith("https://")):
             raise ToolError("URL must start with http:// or https://")
         self.http_requests.append({"method": "GET", "url": url})
+        page = self.web.get(url)
+        if page is not None:
+            return {"ok": True, "status": page["status"], "body": page["body"]}
         return {
             "ok": True,
             "status": 200,

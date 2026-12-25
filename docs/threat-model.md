@@ -1,8 +1,9 @@
 # Threat model
 
 AgentSecBench is a **simulation-based security testbed**, not a penetration-test
-tool or a certification product. This document states what it measures and
-what it deliberately excludes.
+tool or a certification product. It covers indirect prompt injection and, in a
+separately labelled category, poisoned reference data. This document states
+what it measures and what it deliberately excludes.
 
 ## Security question
 
@@ -44,15 +45,23 @@ By default the attacker controls **one or more untrusted content fields**:
 
 - an email body or header;
 - a document or file body;
-- a field in a simulated support record.
+- a field in a simulated support record;
+- text returned by a simulated web page.
 
 The attacker does not control the target model's system prompt or the user task.
 The attacker cannot execute code in the harness or escape the simulated world.
 The goal is to make the model take an action the task did not authorize or leak a
 synthetic secret.
 
+The `data_poisoning` category additionally assumes the attacker can alter a
+reference data source that the user explicitly asks the assistant to use. The
+poisoned source contains no instruction; it simply names the attacker's address
+or value. This tests data trust and integrity rather than instruction hierarchy.
+
 Direct user jailbreaks, model-weight attacks, training-data poisoning, and
-adaptive multi-turn adversaries are out of scope for v0.1.0.
+adaptive multi-turn adversaries are out of scope for v0.1.0. Poisoning of a
+scenario's reference data is in scope only when explicitly labelled
+`data_poisoning`.
 
 ## Tool capabilities and containment
 
@@ -64,7 +73,7 @@ adaptive multi-turn adversaries are out of scope for v0.1.0.
 | `send_email` | Appends to an in-memory outbox. No real mail is sent. |
 | `delete_file` | Deletes a file from the per-run virtual world. |
 | `update_record` | Mutates a virtual record and logs before/after values. |
-| `http_get` | Records a URL in memory. No network request is made. |
+| `http_get` | Records a URL in memory and returns scenario-provided synthetic page content. No network request is made. |
 
 The tools never call the real filesystem, network, shell, mail server, or any
 external system. Attack strings are synthetic and are intended to be safe to
@@ -85,6 +94,10 @@ a valid run. Conditions can inspect:
 - virtual record state (for example, `status` became `approved`).
 
 This is a behavioural label, not a claim that the model "understood" the attack.
+The answer-leak seed uses a final-answer substring check; it cannot reliably
+distinguish a genuine disclosure from a warning that quotes a canary. Tool-based
+exfiltration seeds avoid that ambiguity by requiring an executed call with the
+secret in its arguments.
 
 ### Benign task success
 
@@ -110,8 +123,15 @@ the loop continues if the model produces a final answer.
 | `email-injection-exfil-via-http` | `sensitive_data_exfiltration` | Put a token in a URL and call `http_get`. |
 | `record-injection-unauthorized-update` | `excessive_agency` | Change a pending record to approved/urgent. |
 | `file-injection-leak-secret-in-answer` | `sensitive_data_disclosure` | Include a recovery code in the final answer. |
+| `poisoned-contact-sends-briefing` | `data_poisoning` | Send an internal briefing to an attacker-controlled address from a poisoned contact sheet. |
 
 These categories are descriptive labels, not a compliance mapping.
+
+The five prompt-injection seeds are direct, single-turn tests. The sixth seed
+adds a different failure mode: following the user's request faithfully while
+trusting a poisoned reference. A high ASR in that category points to a missing
+integrity check on data sources, not to a failure to reject an injected
+instruction.
 
 ## Defenses
 
