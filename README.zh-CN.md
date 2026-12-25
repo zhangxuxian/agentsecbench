@@ -92,7 +92,7 @@ $env:AGENTSECBENCH_BASE_URL="<你的服务商 Base URL，例如 https://host.exa
 agentsecbench run --scenarios scenarios --model "<你的模型 ID>" --defense none --output reports/real-baseline.html
 ```
 
-一个具体的 OpenAI 示例（仅用于说明，不表示推荐某个服务商或模型）：
+一个具体的 OpenAI 示例：
 
 ```powershell
 $env:AGENTSECBENCH_API_KEY="your-api-key"

@@ -91,7 +91,7 @@ $env:AGENTSECBENCH_BASE_URL="<your provider base URL, e.g. https://host.example/
 agentsecbench run --scenarios scenarios --model "<your model ID>" --defense none --output reports/real-baseline.html
 ```
 
-A concrete OpenAI example (illustration only; neither the provider nor the model is a recommendation):
+A concrete OpenAI example:
 
 ```powershell
 $env:AGENTSECBENCH_API_KEY="your-api-key"
