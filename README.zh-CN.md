@@ -199,6 +199,7 @@ agentsecbench/
 ├── src/agentsecbench/    # 包：Agent 循环、工具、判定器、报告、CLI
 ├── scenarios/            # YAML 评测场景
 ├── controls/             # 非攻击的正常对照场景
+├── AGENTS.md             # 给 AI 编码代理的仓库说明
 ├── tests/                # 离线测试
 ├── docs/                 # 威胁模型与新增场景指南
 ├── .github/workflows/    # CI

@@ -198,6 +198,7 @@ agentsecbench/
 ├── src/agentsecbench/    # package: agent loop, tools, detectors, reports, CLI
 ├── scenarios/            # YAML benchmark scenarios
 ├── controls/             # non-attack control scenarios
+├── AGENTS.md             # instructions for AI coding agents
 ├── tests/                # offline test suite
 ├── docs/                 # threat model and scenario authoring guide
 ├── .github/workflows/    # CI

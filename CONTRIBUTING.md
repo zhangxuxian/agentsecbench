@@ -2,6 +2,9 @@
 
 Thanks for helping make AgentSecBench useful and safe.
 
+Using a coding agent? Read [AGENTS.md](AGENTS.md) first for repository-specific
+commands and safety constraints.
+
 ## Development setup
 
 ```bash
