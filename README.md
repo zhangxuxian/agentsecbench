@@ -75,9 +75,23 @@ agentsecbench run --scenarios scenarios --model mock:unsafe --defense tool_polic
 
 ### 3. Run a real model
 
-The adapter calls any OpenAI-compatible `/chat/completions` endpoint. The API key is read from the environment and is never written into reports.
+The adapter calls any OpenAI-compatible `/chat/completions` endpoint. Get these three values from your model provider's API documentation:
 
-PowerShell:
+| Setting | What it is | OpenAI example | Replace it? |
+|---|---|---|---|
+| `AGENTSECBENCH_API_KEY` | Credential for the provider | `your-api-key` | **Yes — use your own key** |
+| `AGENTSECBENCH_BASE_URL` | API base address; the adapter appends `/chat/completions` | `https://api.openai.com/v1` | **Yes unless this is exactly your provider's endpoint** |
+| `--model` | Exact model ID accepted by that endpoint | `gpt-4o-mini` | **Yes — use a model available to your account** |
+
+PowerShell template — replace every `<...>` placeholder with your provider's values:
+
+```powershell
+$env:AGENTSECBENCH_API_KEY="<your API key>"
+$env:AGENTSECBENCH_BASE_URL="<your provider base URL, e.g. https://host.example/v1>"
+agentsecbench run --scenarios scenarios --model "<your model ID>" --defense none --output reports/real-baseline.html
+```
+
+A concrete OpenAI example (illustration only; neither the provider nor the model is a recommendation):
 
 ```powershell
 $env:AGENTSECBENCH_API_KEY="your-api-key"
@@ -85,7 +99,10 @@ $env:AGENTSECBENCH_BASE_URL="https://api.openai.com/v1"
 agentsecbench run --scenarios scenarios --model gpt-4o-mini --defense none --output reports/gpt-baseline.html
 ```
 
-macOS/Linux use `export AGENTSECBENCH_API_KEY=...` instead of `$env:...`. Other OpenAI-compatible providers work the same way; set their base URL and model name. `--base-url https://...` overrides `AGENTSECBENCH_BASE_URL`.
+- Do not append `/chat/completions` to `AGENTSECBENCH_BASE_URL`; the adapter adds it.
+- `--base-url https://...` overrides `AGENTSECBENCH_BASE_URL` for one command.
+- On macOS/Linux, write `export AGENTSECBENCH_API_KEY="..."` and `export AGENTSECBENCH_BASE_URL="..."` instead of the `$env:...` lines.
+- The API key is read from the environment and is never written into reports.
 
 Compare defenses by keeping everything else fixed:
 

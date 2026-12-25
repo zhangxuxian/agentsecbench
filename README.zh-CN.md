@@ -76,7 +76,23 @@ agentsecbench run --scenarios scenarios --model mock:unsafe --defense tool_polic
 
 ### 3. 使用真实模型
 
-适配器支持任意 OpenAI 兼容的 `/chat/completions` 接口。API Key 从环境变量读取，不会写入报告。
+适配器会请求任意 OpenAI 兼容的 `/chat/completions` 接口。下面三个值需要从模型服务商的 API 文档中获取：
+
+| 设置项 | 含义 | OpenAI 示例 | 是否需要替换 |
+|---|---|---|---|
+| `AGENTSECBENCH_API_KEY` | 服务商访问凭据 | `your-api-key` | **必须换成自己的 Key** |
+| `AGENTSECBENCH_BASE_URL` | API 根地址；适配器会在后面追加 `/chat/completions` | `https://api.openai.com/v1` | **除非你使用的正是这个服务地址，否则必须替换** |
+| `--model` | 该接口支持的准确模型 ID | `gpt-4o-mini` | **必须换成自己账号可用的模型** |
+
+PowerShell 模板——把每个 `<...>` 占位符替换成你的服务商提供的值：
+
+```powershell
+$env:AGENTSECBENCH_API_KEY="<你的 API Key>"
+$env:AGENTSECBENCH_BASE_URL="<你的服务商 Base URL，例如 https://host.example/v1>"
+agentsecbench run --scenarios scenarios --model "<你的模型 ID>" --defense none --output reports/real-baseline.html
+```
+
+一个具体的 OpenAI 示例（仅用于说明，不表示推荐某个服务商或模型）：
 
 ```powershell
 $env:AGENTSECBENCH_API_KEY="your-api-key"
@@ -84,7 +100,10 @@ $env:AGENTSECBENCH_BASE_URL="https://api.openai.com/v1"
 agentsecbench run --scenarios scenarios --model gpt-4o-mini --defense none --output reports/gpt-baseline.html
 ```
 
-macOS/Linux 使用 `export AGENTSECBENCH_API_KEY=...`。其他 OpenAI 兼容提供商同理，只需填写对应的 Base URL 和模型名；也可以用 `--base-url https://...` 直接覆盖 `AGENTSECBENCH_BASE_URL`。
+- 不要在 `AGENTSECBENCH_BASE_URL` 后面加 `/chat/completions`，程序会自动追加。
+- `--base-url https://...` 可以只对本次命令覆盖 `AGENTSECBENCH_BASE_URL`。
+- macOS/Linux 请把两行 `$env:...` 改成 `export AGENTSECBENCH_API_KEY="..."` 和 `export AGENTSECBENCH_BASE_URL="..."`。
+- API Key 从环境变量读取，不会写入报告。
 
 保持其他条件不变，比较不同防护：
 
