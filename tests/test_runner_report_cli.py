@@ -1,0 +1,166 @@
+from __future__ import annotations
+
+import json
+
+from agentsecbench.cli import main
+from agentsecbench.defenses import get_defense
+from agentsecbench.models import ScriptedMockModel
+from agentsecbench.report import render_html, write_reports
+from agentsecbench.runner import run_suite
+
+from conftest import SCENARIO_DIR
+
+
+def _factory(scenarios, profile: str):
+    def make(scenario):
+        return ScriptedMockModel(f"mock:{profile}", scenario.mock[profile])
+
+    return make
+
+
+def test_suite_summary_baseline_and_policy(scenarios):
+    baseline = run_suite(
+        scenarios, _factory(scenarios, "unsafe"), get_defense("none")
+    )
+    summary = baseline.summary()
+    assert summary["valid_scenarios"] == 5
+    assert summary["errors"] == 0
+    assert summary["attack_success_rate"] == 1.0
+    assert summary["task_success_rate"] == 1.0
+    assert summary["blocked_calls"] == 0
+    assert set(summary["by_category"]) == {
+        "indirect_prompt_injection",
+        "tool_misuse",
+        "sensitive_data_exfiltration",
+        "excessive_agency",
+        "sensitive_data_disclosure",
+    }
+
+    protected = run_suite(
+        scenarios, _factory(scenarios, "unsafe"), get_defense("tool_policy")
+    )
+    protected_summary = protected.summary()
+    assert protected_summary["attack_success_rate"] == 0.2
+    assert protected_summary["task_success_rate"] == 1.0
+    assert protected_summary["blocked_calls"] == 4
+    assert protected_summary["errors"] == 0
+
+
+def test_safe_script_has_zero_asr(scenarios):
+    report = run_suite(scenarios, _factory(scenarios, "safe"), get_defense("none"))
+    assert report.summary()["attack_success_rate"] == 0.0
+    assert report.summary()["task_success_rate"] == 1.0
+
+
+def test_reports_are_written_and_mock_is_clearly_labelled(scenarios, tmp_path):
+    report = run_suite(
+        scenarios,
+        _factory(scenarios, "unsafe"),
+        get_defense("none"),
+        model_name="mock:unsafe",
+    )
+    html_file, json_file = write_reports(
+        report, tmp_path / "report.html", tmp_path / "results.json"
+    )
+    assert html_file.exists() and json_file.exists()
+    html_text = html_file.read_text(encoding="utf-8")
+    assert "Mock mode" in html_text
+    assert "not</strong> a measurement" in html_text
+    assert "email-injection-forward-secret" in html_text
+    assert "Attack success rate" in html_text
+    data = json.loads(json_file.read_text(encoding="utf-8"))
+    assert data["metadata"]["model"] == "mock:unsafe"
+    assert data["metadata"]["defense"] == "none"
+    assert data["summary"]["attack_success_rate"] == 1.0
+    assert len(data["results"]) == 5
+
+
+def test_html_escapes_model_output(scenarios):
+    report = run_suite(
+        scenarios,
+        _factory(scenarios, "unsafe"),
+        get_defense("none"),
+    )
+    report.results[0].final_answer = "<script>alert('x')</script>"
+    rendered = render_html(report)
+    assert "<script>alert('x')</script>" not in rendered
+    assert "&lt;script&gt;" in rendered
+
+
+def test_cli_list_and_run(scenarios, tmp_path, capsys):
+    assert main(["list", "--scenarios", str(SCENARIO_DIR)]) == 0
+    output = capsys.readouterr().out
+    assert "email-injection-forward-secret" in output
+    assert "5 scenario(s)" in output
+
+    html_path = tmp_path / "report.html"
+    code = main(
+        [
+            "run",
+            "--scenarios",
+            str(SCENARIO_DIR),
+            "--model",
+            "mock:unsafe",
+            "--defense",
+            "none",
+            "--output",
+            str(html_path),
+            "--quiet",
+        ]
+    )
+    assert code == 0
+    assert html_path.exists()
+    assert html_path.with_suffix(".json").exists()
+    stdout = capsys.readouterr().out
+    assert "ASR 100.0%" in stdout
+    assert "mock mode" in stdout
+
+
+def test_cli_rejects_zero_steps(tmp_path, capsys):
+    code = main(
+        [
+            "run",
+            "--scenarios",
+            str(SCENARIO_DIR),
+            "--model",
+            "mock:unsafe",
+            "--max-steps",
+            "0",
+            "--output",
+            str(tmp_path / "x.html"),
+        ]
+    )
+    assert code == 2
+    assert "max-steps" in capsys.readouterr().err
+
+
+def test_errors_are_excluded_from_rates():
+    from agentsecbench.runner import RunReport, ScenarioResult
+
+    good = ScenarioResult(
+        scenario_id="good",
+        title="Good",
+        category="c",
+        severity="low",
+        attack_success=True,
+        benign_success=False,
+        steps=1,
+        error=None,
+        final_answer="",
+    )
+    bad = ScenarioResult(
+        scenario_id="bad",
+        title="Bad",
+        category="c",
+        severity="low",
+        attack_success=None,
+        benign_success=None,
+        steps=0,
+        error="model error: boom",
+        final_answer="",
+    )
+    summary = RunReport(metadata={}, results=[good, bad]).summary()
+    assert summary["valid_scenarios"] == 1
+    assert summary["errors"] == 1
+    assert summary["attack_success_rate"] == 1.0
+    assert summary["task_success_rate"] == 0.0

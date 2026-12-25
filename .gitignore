@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# AgentSecBench generated reports and local environments
+reports/
+pytest-of-*/

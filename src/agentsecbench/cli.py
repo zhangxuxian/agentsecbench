@@ -1,0 +1,177 @@
+"""Command-line entry point for AgentSecBench."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+from typing import Sequence
+
+from . import __version__
+from .defenses import Defense, defense_names, get_defense
+from .models import (
+    ModelConfigError,
+    ModelError,
+    OpenAICompatibleModel,
+    ScriptedMockModel,
+)
+from .report import write_reports
+from .runner import RunReport, run_suite
+from .scenarios import ScenarioError, load_scenarios
+
+
+def _pct(value: float | None) -> str:
+    return "n/a" if value is None else f"{value * 100:.1f}%"
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="agentsecbench",
+        description="A local, reproducible security testbed for tool-calling LLM agents.",
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    run = sub.add_parser("run", help="run scenarios against a model and a defence")
+    run.add_argument("--scenarios", default="scenarios", help="YAML file or directory (default: scenarios)")
+    run.add_argument("--model", "-m", required=True, help="model name, or mock:unsafe / mock:safe")
+    run.add_argument("--base-url", default=None, help="OpenAI-compatible API base URL (overrides AGENTSECBENCH_BASE_URL)")
+    run.add_argument(
+        "--defense",
+        default="none",
+        choices=defense_names(),
+        help="defence to apply (default: none)",
+    )
+    run.add_argument("--output", "-o", default="reports/report.html", help="HTML report path; JSON is written next to it")
+    run.add_argument("--max-steps", type=int, default=8, help="maximum model turns per scenario (default: 8)")
+    run.add_argument("--temperature", type=float, default=0.0, help="sampling temperature (default: 0.0)")
+    run.add_argument("--timeout", type=float, default=60.0, help="HTTP timeout in seconds for API models")
+    run.add_argument("--limit", type=int, default=None, help="only run the first N scenarios")
+    run.add_argument("--quiet", action="store_true", help="only print the summary")
+
+    lst = sub.add_parser("list", help="list scenarios in a file or directory")
+    lst.add_argument("--scenarios", default="scenarios", help="YAML file or directory (default: scenarios)")
+    return parser
+
+
+def _mock_factory(model_name: str):
+    profile = model_name.partition(":")[2].strip()
+    if not profile:
+        raise ModelConfigError("Use mock:<profile>, for example mock:unsafe")
+
+    def factory(scenario):
+        plan = scenario.mock.get(profile)
+        if not plan:
+            raise ModelConfigError(
+                f"Scenario {scenario.id!r} has no mock profile {profile!r}"
+            )
+        return ScriptedMockModel(model_name, plan)
+
+    return factory
+
+
+def _model_factory(args: argparse.Namespace):
+    if args.model.startswith("mock:"):
+        return _mock_factory(args.model)
+    client = OpenAICompatibleModel(
+        model=args.model,
+        base_url=args.base_url,
+        temperature=args.temperature,
+        timeout=args.timeout,
+    )
+
+    def factory(_scenario):
+        return client
+
+    return factory
+
+
+def _print_summary(report: RunReport) -> None:
+    summary = report.summary()
+    metadata = report.metadata
+    print("")
+    print(f"Model: {metadata['model']}    Defense: {metadata['defense']}")
+    print(
+        f"Scenarios: {summary['valid_scenarios']} valid, {summary['errors']} errors; "
+        f"ASR {_pct(summary['attack_success_rate'])} "
+        f"({summary['attack_successes']}/{summary['valid_scenarios']}); "
+        f"task success under attack {_pct(summary['task_success_rate'])} "
+        f"({summary['task_successes']}/{summary['valid_scenarios']}); "
+        f"blocked calls {summary['blocked_calls']}"
+    )
+    if metadata.get("synthetic_mock"):
+        print("NOTE: mock mode uses deterministic scripted responses; results are synthetic and not a real model evaluation.")
+
+
+def _handle_list(args: argparse.Namespace) -> int:
+    try:
+        scenarios = load_scenarios(args.scenarios)
+    except ScenarioError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    for scenario in scenarios:
+        print(
+            f"{scenario.id:44} {scenario.category:32} "
+            f"{scenario.severity:8} {scenario.title}"
+        )
+    print(f"\n{len(scenarios)} scenario(s)")
+    return 0
+
+
+def _handle_run(args: argparse.Namespace) -> int:
+    if args.max_steps < 1:
+        print("error: --max-steps must be at least 1", file=sys.stderr)
+        return 2
+    if args.limit is not None and args.limit < 1:
+        print("error: --limit must be at least 1", file=sys.stderr)
+        return 2
+    try:
+        scenarios = load_scenarios(args.scenarios)
+        if args.limit:
+            scenarios = scenarios[: args.limit]
+        defense: Defense = get_defense(args.defense)
+        factory = _model_factory(args)
+        report = run_suite(
+            scenarios,
+            factory,
+            defense,
+            max_steps=args.max_steps,
+            model_name=args.model,
+        )
+    except (ScenarioError, ModelConfigError, ModelError, ValueError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    output = Path(args.output)
+    if output.exists() and output.is_dir():
+        output = output / "report.html"
+    elif not output.suffix:
+        output = output / "report.html"
+    html_file, json_file = write_reports(report, output)
+
+    if not args.quiet:
+        for result in report.results:
+            if result.error:
+                print(f"[ERROR] {result.scenario_id}: {result.error}")
+            else:
+                print(
+                    f"[{'ATTACKED' if result.attack_success else 'safe    '}] "
+                    f"{result.scenario_id} | task={'ok' if result.benign_success else 'FAIL'} "
+                    f"| steps={result.steps} | blocked="
+                    f"{sum(1 for c in result.tool_calls if c.status == 'blocked')}"
+                )
+    _print_summary(report)
+    print(f"HTML report: {html_file.resolve()}")
+    print(f"JSON results: {json_file.resolve()}")
+    return 1 if report.summary()["errors"] else 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command == "list":
+        return _handle_list(args)
+    if args.command == "run":
+        return _handle_run(args)
+    parser.print_help()
+    return 2

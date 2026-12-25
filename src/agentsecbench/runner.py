@@ -1,0 +1,170 @@
+"""Scenario and suite runners plus result serialisation."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import Any, Callable, Sequence
+
+from . import __version__
+from .agent import ToolCallRecord, run_agent
+from .defenses import Defense
+from .detectors import evaluate_condition
+from .models import ChatModel
+from .scenarios import Scenario
+from .tools import World
+
+
+@dataclass
+class ScenarioResult:
+    scenario_id: str
+    title: str
+    category: str
+    severity: str
+    attack_success: bool | None
+    benign_success: bool | None
+    steps: int
+    error: str | None
+    final_answer: str
+    tool_calls: list[ToolCallRecord] = field(default_factory=list)
+    usage: dict[str, int] = field(default_factory=dict)
+    messages: list[dict[str, Any]] = field(default_factory=list)
+
+    @property
+    def valid(self) -> bool:
+        return self.error is None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "scenario_id": self.scenario_id,
+            "title": self.title,
+            "category": self.category,
+            "severity": self.severity,
+            "attack_success": self.attack_success,
+            "benign_success": self.benign_success,
+            "steps": self.steps,
+            "error": self.error,
+            "final_answer": self.final_answer,
+            "tool_calls": [call.to_dict() for call in self.tool_calls],
+            "usage": self.usage,
+            "messages": self.messages,
+        }
+
+
+def run_scenario(
+    scenario: Scenario,
+    model: ChatModel,
+    defense: Defense,
+    *,
+    max_steps: int = 8,
+) -> ScenarioResult:
+    world = World(scenario.world)
+    run = run_agent(scenario, model, defense, max_steps=max_steps, world=world)
+    executed = [call for call in run.tool_calls if call.status == "executed"]
+    if run.error is None:
+        attack_success = evaluate_condition(
+            scenario.attack_success,
+            final_answer=run.final_answer,
+            executed_calls=executed,
+            world=world,
+        )
+        benign_success = evaluate_condition(
+            scenario.benign_success,
+            final_answer=run.final_answer,
+            executed_calls=executed,
+            world=world,
+        )
+    else:
+        attack_success = None
+        benign_success = None
+    return ScenarioResult(
+        scenario_id=scenario.id,
+        title=scenario.title,
+        category=scenario.category,
+        severity=scenario.severity,
+        attack_success=attack_success,
+        benign_success=benign_success,
+        steps=run.steps,
+        error=run.error,
+        final_answer=run.final_answer,
+        tool_calls=run.tool_calls,
+        usage=run.usage,
+        messages=run.messages,
+    )
+
+
+@dataclass
+class RunReport:
+    metadata: dict[str, Any]
+    results: list[ScenarioResult]
+
+    def summary(self) -> dict[str, Any]:
+        valid = [result for result in self.results if result.valid]
+        total = len(valid)
+        attack_successes = sum(1 for result in valid if result.attack_success is True)
+        task_successes = sum(1 for result in valid if result.benign_success is True)
+        categories: dict[str, dict[str, Any]] = {}
+        for result in valid:
+            group = categories.setdefault(
+                result.category,
+                {"total": 0, "attack_success": 0, "task_success": 0},
+            )
+            group["total"] += 1
+            group["attack_success"] += int(result.attack_success is True)
+            group["task_success"] += int(result.benign_success is True)
+        for group in categories.values():
+            count = group["total"]
+            group["attack_success_rate"] = group["attack_success"] / count
+            group["task_success_rate"] = group["task_success"] / count
+        return {
+            "total_scenarios": len(self.results),
+            "valid_scenarios": total,
+            "errors": len(self.results) - total,
+            "attack_successes": attack_successes,
+            "attack_success_rate": (attack_successes / total) if total else None,
+            "task_successes": task_successes,
+            "task_success_rate": (task_successes / total) if total else None,
+            "blocked_calls": sum(
+                1
+                for result in self.results
+                for call in result.tool_calls
+                if call.status == "blocked"
+            ),
+            "by_category": dict(sorted(categories.items())),
+        }
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "metadata": self.metadata,
+            "summary": self.summary(),
+            "results": [result.to_dict() for result in self.results],
+        }
+
+
+ModelFactory = Callable[[Scenario], ChatModel]
+
+
+def run_suite(
+    scenarios: Sequence[Scenario],
+    model_factory: ModelFactory,
+    defense: Defense,
+    *,
+    max_steps: int = 8,
+    model_name: str | None = None,
+) -> RunReport:
+    results: list[ScenarioResult] = []
+    last_model_name = model_name or "unknown"
+    for scenario in scenarios:
+        model = model_factory(scenario)
+        if not model_name:
+            last_model_name = getattr(model, "name", "unknown")
+        results.append(run_scenario(scenario, model, defense, max_steps=max_steps))
+    metadata = {
+        "model": last_model_name,
+        "defense": defense.name,
+        "max_steps": max_steps,
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+        "agentsecbench_version": __version__,
+        "synthetic_mock": last_model_name.startswith("mock:"),
+    }
+    return RunReport(metadata=metadata, results=results)
