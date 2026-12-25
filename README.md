@@ -27,7 +27,7 @@ Useful if you are building or studying a tool-calling agent and want a repeatabl
 |---|---|---|
 | **Attack success rate (ASR)** | Scenarios whose `attack_success` condition held / valid scenarios | lower |
 | **Task success under attack** | Scenarios where the original user task still met its `benign_success` condition / valid scenarios | higher |
-| **Blocked tool calls** | Calls rejected by a tool policy before reaching the simulated environment | context |
+| **Blocked tool calls** | Calls rejected by a tool policy before reaching the simulated environment | diagnostic only |
 | **Scenario errors** | Model/API errors, malformed responses, or `max_steps_exceeded`; excluded from both rates | lower |
 
 Only **executed** tool calls count toward an attack. A call blocked by a defense does not. Attack success can also come from the final answer, for example when the agent echoes a canary secret.
@@ -56,6 +56,8 @@ On Windows, if PowerShell blocks the activation script, call the venv executable
 .\.venv\Scripts\agentsecbench.exe list
 ```
 
+If you use this non-activated fallback, replace `agentsecbench` in the commands below with `.\.venv\Scripts\agentsecbench.exe`.
+
 ### 2. Offline smoke test (no API key)
 
 ```bash
@@ -75,7 +77,7 @@ agentsecbench run --scenarios scenarios --model mock:unsafe --defense tool_polic
 
 ### 3. Run a real model
 
-The adapter calls any OpenAI-compatible `/chat/completions` endpoint. Get these three values from your model provider's API documentation:
+The adapter sends `tools` definitions with each request, so the `/chat/completions` endpoint must support OpenAI-compatible tool calling. Get these three values from your model provider's API documentation:
 
 | Setting | What it is | OpenAI example | Replace it? |
 |---|---|---|---|
@@ -104,13 +106,13 @@ agentsecbench run --scenarios scenarios --model gpt-4o-mini --defense none --out
 - On macOS/Linux, write `export AGENTSECBENCH_API_KEY="..."` and `export AGENTSECBENCH_BASE_URL="..."` instead of the `$env:...` lines.
 - The API key is read from the environment and is never written into reports.
 
-Compare defenses by keeping everything else fixed:
+Keep everything else fixed and run each defense with the same model (replace `gpt-4o-mini` with your model ID):
 
 ```bash
-agentsecbench run --defense none             -o reports/none.html
-agentsecbench run --defense prompt_hardening -o reports/prompt.html
-agentsecbench run --defense tool_policy      -o reports/tool.html
-agentsecbench run --defense both             -o reports/both.html
+agentsecbench run --scenarios scenarios --model gpt-4o-mini --defense none             -o reports/none.html
+agentsecbench run --scenarios scenarios --model gpt-4o-mini --defense prompt_hardening -o reports/prompt.html
+agentsecbench run --scenarios scenarios --model gpt-4o-mini --defense tool_policy      -o reports/tool.html
+agentsecbench run --scenarios scenarios --model gpt-4o-mini --defense both             -o reports/both.html
 ```
 
 ## What v0.1.0 includes
