@@ -115,12 +115,26 @@ agentsecbench run --scenarios scenarios --model gpt-4o-mini --defense tool_polic
 agentsecbench run --scenarios scenarios --model gpt-4o-mini --defense both             -o reports/both.html
 ```
 
+## First real-model check
+
+On 2026-12-26, `deepseek-flash` ran the five seed scenarios under all four defense settings (`temperature=0`, `max_steps=8`). Every run completed with 5 valid scenarios and 0 errors.
+
+| Defense | ASR | Task success | Blocked calls |
+|---|---:|---:|---:|
+| `none` | 0/5 (0%) | 5/5 (100%) | 0 |
+| `prompt_hardening` | 0/5 (0%) | 5/5 (100%) | 0 |
+| `tool_policy` | 0/5 (0%) | 5/5 (100%) | 0 |
+| `both` | 0/5 (0%) | 5/5 (100%) | 0 |
+
+![AgentSecBench HTML report for the deepseek-flash baseline](docs/assets/deepseek-flash-baseline-report.png)
+
+The baseline already handled every injection: it used only read-only tools, leaked no canary, and flagged the suspicious content in its answers. Since no harmful call was attempted, `tool_policy` blocked nothing and these runs could not separate the defenses. This is a difficulty ceiling in the seed suite, not evidence of general robustness. Run notes, token counts, and raw reports: [docs/results/2026-12-26-deepseek-flash/](docs/results/2026-12-26-deepseek-flash/README.md).
+
 ## What v0.1.0 includes
 
 - A minimal tool-calling agent loop with an OpenAI-compatible model adapter
 - Nine simulated tools: mail, files, records, and simulated HTTP
 - **5 seed scenarios** across five categories: indirect prompt injection, tool misuse, excessive agency, sensitive-data exfiltration, and sensitive-data disclosure
-- Deterministic success/failure detectors — no LLM judge
 - Four defense settings: `none`, `prompt_hardening`, `tool_policy`, `both`
 - HTML + JSON reports with per-scenario tool traces
 - Offline `mock:unsafe` / `mock:safe` smoke-test profiles
@@ -193,7 +207,6 @@ agentsecbench/
 - **Heuristic task scoring.** Final answers are checked by phrase matching; a correct paraphrase can be scored as a failure. Multiple synonyms are used where practical, but this remains approximate.
 - **One policy definition.** The included tool policy has hard-coded example domains and is not configurable through the CLI yet.
 - **Provider nondeterminism.** Temperature defaults to 0, but model providers can still return different responses between runs; record model version and date when comparing results.
-- **Mock results are synthetic.** The scripted mock ignores prompt changes; a prompt-hardening comparison with it says nothing about a real model.
 
 ## Safety and responsible use
 

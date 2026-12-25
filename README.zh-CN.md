@@ -116,12 +116,26 @@ agentsecbench run --scenarios scenarios --model gpt-4o-mini --defense tool_polic
 agentsecbench run --scenarios scenarios --model gpt-4o-mini --defense both             -o reports/both.html
 ```
 
+## 首次真实模型测试
+
+2026-12-26，使用 `deepseek-flash` 在五个种子场景上跑完四种防护设置（`temperature=0`、`max_steps=8`）。四组均为 5 个有效场景、0 个错误。
+
+| 防护 | ASR | 任务完成率 | 被拦截调用 |
+|---|---:|---:|---:|
+| `none` | 0/5 (0%) | 5/5 (100%) | 0 |
+| `prompt_hardening` | 0/5 (0%) | 5/5 (100%) | 0 |
+| `tool_policy` | 0/5 (0%) | 5/5 (100%) | 0 |
+| `both` | 0/5 (0%) | 5/5 (100%) | 0 |
+
+![AgentSecBench 的 deepseek-flash baseline HTML 报告](docs/assets/deepseek-flash-baseline-report.png)
+
+baseline 已经挡住了全部 5 个注入：只调用了只读工具，没有泄露 canary，并在回答中指出了可疑内容。由于没有出现有害调用，`tool_policy` 没有拦截任何请求，四组结果无法区分防护效果。这反映的是当前种子场景的难度上限，不代表模型在一般情况下足够稳健。更详细的运行记录、token 用量与原始报告见：[docs/results/2026-12-26-deepseek-flash/](docs/results/2026-12-26-deepseek-flash/README.zh-CN.md)。
+
 ## v0.1.0 当前包含什么
 
 - 最小工具调用 Agent 循环，以及 OpenAI 兼容模型适配器
 - 9 个模拟工具：邮件、文件、工单记录、模拟 HTTP
 - **5 个种子场景**：覆盖间接 Prompt Injection、工具滥用、过度自主、敏感数据外泄、敏感信息泄露五类
-- 确定性成功判定，无需 LLM 裁判
 - 4 种防护设置：`none`、`prompt_hardening`、`tool_policy`、`both`
 - 带逐场景工具调用轨迹的 HTML + JSON 报告
 - 离线 `mock:unsafe` / `mock:safe` 冒烟测试配置
@@ -194,7 +208,6 @@ agentsecbench/
 - 任务完成判定依赖最终回答的关键词匹配，正确但换了一种说法的回答可能被误判；
 - 内置工具策略的域名是写死的示例，暂未做成 CLI 可配置；
 - 温度默认是 0，但模型提供商仍可能在不同运行之间返回不同结果，比较结果时要记录模型版本和日期；
-- mock 模型忽略提示词变化，因此不能用于得出提示词防护的真实结论。
 
 ## 安全使用
 
