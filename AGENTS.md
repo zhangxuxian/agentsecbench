@@ -46,7 +46,9 @@ the mock smoke test.
 
 Do not call a real model API for routine code or docs changes. Only do so when
 the task explicitly requires new real-model evidence. Real runs need the
-`AGENTSECBENCH_API_KEY` and `AGENTSECBENCH_BASE_URL` environment variables.
+`AGENTSECBENCH_API_KEY` and `AGENTSECBENCH_BASE_URL` environment variables
+for generic providers. Direct `kimi-k3` runs use `KIMI_API_KEY` and temperature 1.
+Use `--scenarios controls` for clean-only checks. The `--controls` flag runs both sides.
 Never echo, log, commit, or put a key in a report or screenshot.
 
 ## Repository map

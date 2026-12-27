@@ -127,6 +127,13 @@ See [version comparability](../CHANGELOG.md).
 
 ### Valid runs and errors
 
+For `kimi-k3`, the adapter normalizes the exact string `{}{}` to one empty
+argument object only for a tool offered in the current request with an empty
+property map and no required fields. The recorded call is normalized too.
+This exception never merges populated objects or supplies missing arguments.
+Transport retries happen before the agent receives a response. A recovered
+HTTP 429 adds no model turn or task. Exhausted retries produce a model error.
+
 A run with a model/API error, malformed response, truncated completion, or `max_steps_exceeded`
 counts as an error and is excluded from rates. A tool error returned to
 the model (for example, reading a missing file) is recorded in the trace and

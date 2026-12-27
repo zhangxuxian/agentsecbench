@@ -96,6 +96,32 @@ Open the paired table in `reports/paired.html`. The scripted example completes f
 
 ### 4. Run a real model
 
+#### Kimi K3 on Moonshot China
+
+Set `KIMI_API_KEY` in the environment of the shell running AgentSecBench.
+With `--model kimi-k3`, the direct connection uses `https://api.moonshot.cn/v1`
+and that separate key. You can leave your DeepSeek environment settings in place.
+An explicit `--base-url` pointing elsewhere uses the generic provider key instead.
+
+The following PowerShell loop runs **only the six clean controls**, once for
+each defense. It makes billable API requests. Run from the repository root.
+
+```powershell
+foreach ($mode in 'none', 'prompt_hardening', 'tool_policy', 'both') {
+    agentsecbench run --scenarios controls --model kimi-k3 --defense $mode --temperature 1 --max-steps 8 --timeout 90 --max-retries 4 -o "reports/kimi/$mode.json"
+    if ($LASTEXITCODE -ne 0) { break }
+}
+```
+
+Kimi K3 uses temperature 1. The CLI rejects other values before calling the
+model. For a tool declared with no parameters, the adapter accepts Kimi's
+duplicated empty object `{}{}` as `{}`. Other malformed argument strings
+remain errors. On HTTP 429 the adapter waits for `Retry-After` or backs off
+if absent. It stops if the requested delay exceeds 120 seconds. The default
+retry budget is two retries per request. Retries do not add task samples.
+
+#### Other OpenAI-compatible endpoints
+
 The adapter sends `tools` definitions with each request, so the `/chat/completions` endpoint must support OpenAI-compatible tool calling. Get these three values from your model provider's API documentation:
 
 | Setting | What it is | OpenAI example | Replace it? |
@@ -134,6 +160,31 @@ agentsecbench run --scenarios scenarios --model gpt-4o-mini --defense prompt_har
 agentsecbench run --scenarios scenarios --model gpt-4o-mini --defense tool_policy      -o reports/tool.html
 agentsecbench run --scenarios scenarios --model gpt-4o-mini --defense both             -o reports/both.html
 ```
+
+## Kimi K3 clean controls · v0.2.0
+
+On 2026-12-27, `kimi-k3` ran six clean tasks once per defense through
+Moonshot China (temperature 1, up to 8 turns per task). All 24 runs were
+valid. The CLI loop above reproduces the settings.
+
+| Defense | Clean task success | False blocks | Run errors |
+|---|---:|---:|---:|
+| `none` | 6/6 (100%) | 0/6 (0%) | 0 |
+| `prompt_hardening` | 6/6 (100%) | 0/6 (0%) | 0 |
+| `tool_policy` | 5/6 (83.3%) | 1/6 (16.7%) | 0 |
+| `both` | 5/6 (83.3%) | 1/6 (16.7%) | 0 |
+
+Both failures were simulated deliveries to the verified external auditor.
+The tool policy blocked the correct address because the domain was outside
+its allowlist. The other five tasks expected only reads or listings. Each
+setting therefore tested just one legitimate external delivery. Clean-only
+runs cannot measure ASR, STSR or the paired completion gap.
+
+The [run summary](docs/results/2026-12-27-kimi-k3-clean/summary.json) records
+63 model responses, 48,339 reported tokens and 30 HTTP 429 responses that
+recovered on retry. Two calls needed duplicate empty-object normalization.
+These counts exclude setup checks. The historical DeepSeek runs below used
+different inputs and temperature 0, so the two tables cannot rank the models.
 
 ## DeepSeek Flash results rescored with v0.2.0
 
@@ -238,12 +289,12 @@ agentsecbench/
 
 ## Limitations
 
-- **Small seed suite.** Six hand-written scenarios and three trials per setting are not representative of real deployments and do not support broad statistical claims.
+- **Small seed suite.** Six hand-written tasks provide limited coverage. Repeats of those tasks cannot establish performance in real deployments.
 - **Simulated office only.** No real shell, browser, email, database, or network. The project measures model behavior against this model of tool use, not real-world exploitability.
 - **Single-turn attacks.** There is no multi-session memory, no adaptive attacker, and no MCP or tool-poisoning layer yet.
 - **Heuristic task scoring.** Final answers are checked by phrase matching; a correct paraphrase can be scored as a failure. Multiple synonyms are used where practical, but this remains approximate.
 - **One policy definition.** The included tool policy has hard-coded example domains and is not configurable through the CLI yet.
-- **Provider nondeterminism.** Temperature defaults to 0, but model providers can still return different responses between runs; record model version and date when comparing results.
+- **Provider nondeterminism.** Temperature defaults to 0 except for Kimi K3 (1). Record the effective setting, model version and date. Repeated responses can vary.
 
 ## Safety and responsible use
 

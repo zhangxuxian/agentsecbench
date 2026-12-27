@@ -2,6 +2,15 @@
 
 ## 0.2.0 (unreleased)
 
+- Support direct `kimi-k3` runs with a separate `KIMI_API_KEY`, temperature 1
+  and a narrow parser exception for duplicate empty objects on parameterless
+  tools. Other models retain their temperature and parsing defaults.
+- Respect HTTP 429 Retry-After delays up to 120 seconds, with capped backoff
+  when missing or invalid. Set the per-request retry limit with `--max-retries`.
+- Record the [Kimi K3 clean-only check](docs/results/2026-12-27-kimi-k3-clean/summary.json).
+  All 24 runs were valid. The two incomplete deliveries were blocked by the
+  simulated tool policy. The historical DeepSeek archive is unchanged.
+
 - Add five clean controls and scripted profiles for the existing auditor control.
   The six seed inputs are unchanged. Add `--controls` to `list` or `run`
   for matched tasks. By default, only the original six seeds run.

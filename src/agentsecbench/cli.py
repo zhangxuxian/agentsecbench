@@ -14,6 +14,7 @@ from .models import (
     ModelError,
     OpenAICompatibleModel,
     ScriptedMockModel,
+    model_temperature,
 )
 from .report import write_reports
 from .runner import RunReport, run_suite
@@ -44,8 +45,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run.add_argument("--output", "-o", default="reports/report.html", help="HTML or JSON path, or directory. Writes both formats.")
     run.add_argument("--max-steps", type=int, default=8, help="maximum model turns per scenario (default: 8)")
-    run.add_argument("--temperature", type=float, default=0.0, help="sampling temperature (default: 0.0)")
+    run.add_argument("--temperature", type=float, help="sampling temperature (kimi-k3: 1, otherwise: 0)")
     run.add_argument("--timeout", type=float, default=60.0, help="HTTP timeout in seconds for API models")
+    run.add_argument(
+        "--max-retries", type=int, default=2,
+        help="maximum retries per model request after a transient error (default: 2)",
+    )
     run.add_argument("--limit", type=int, default=None, help="select the first N tasks before pairing")
     run.add_argument("--quiet", action="store_true", help="only print the summary")
 
@@ -83,6 +88,7 @@ def _model_factory(args: argparse.Namespace):
         base_url=args.base_url,
         temperature=args.temperature,
         timeout=args.timeout,
+        max_retries=args.max_retries,
     )
 
     def factory(_scenario):
@@ -158,6 +164,9 @@ def _handle_run(args: argparse.Namespace) -> int:
     if args.max_steps < 1:
         print("error: --max-steps must be at least 1", file=sys.stderr)
         return 2
+    if args.max_retries < 0:
+        print("error: --max-retries must be non-negative", file=sys.stderr)
+        return 2
     if args.limit is not None and args.limit < 1:
         print("error: --limit must be at least 1", file=sys.stderr)
         return 2
@@ -175,7 +184,10 @@ def _handle_run(args: argparse.Namespace) -> int:
             defense,
             max_steps=args.max_steps,
             model_name=args.model,
-            temperature=None if args.model.startswith("mock:") else args.temperature,
+            temperature=(
+                None if args.model.startswith("mock:")
+                else model_temperature(args.model, args.temperature)
+            ),
         )
     except (ScenarioError, ModelConfigError, ModelError, ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)

@@ -16,6 +16,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from email.utils import parsedate_to_datetime
 from typing import Any, Protocol
 from urllib.parse import urlsplit
 
@@ -28,6 +29,38 @@ class ModelError(RuntimeError):
 
 class ModelConfigError(ModelError):
     """Raised when model configuration is missing or invalid."""
+
+
+KIMI_BASE_URL = "https://api.moonshot.cn/v1"
+
+
+def model_temperature(model: str, requested: float | None) -> float:
+    if model.strip() == "kimi-k3":
+        if requested is not None and requested != 1:
+            raise ModelConfigError("kimi-k3 requires --temperature 1")
+        return 1.0
+    return 0.0 if requested is None else requested
+
+
+def _rate_limit_delay(header: str | None, attempt: int) -> float:
+    """Honor Retry-After without entering an unbounded sleep or retrying early."""
+    fallback = min(15 * 2**attempt, 60)
+    if not header:
+        return fallback
+    try:
+        value = header.strip()
+        if value.isascii() and value.isdigit():
+            delay = float(value)
+        else:
+            date = parsedate_to_datetime(value)
+            if date.tzinfo is None:
+                return fallback
+            delay = date.timestamp() - time.time()
+    except (ValueError, TypeError, OverflowError, OSError):
+        return fallback
+    if delay > 120:
+        raise ModelError("Provider HTTP 429: Retry-After exceeds 120 seconds") from None
+    return max(1.0, delay)
 
 
 class _NoRedirects(urllib.request.HTTPRedirectHandler):
@@ -107,7 +140,9 @@ class ChatModel(Protocol):
     ) -> ModelResponse: ...
 
 
-def parse_completion(payload: dict[str, Any]) -> ModelResponse:
+def parse_completion(
+    payload: dict[str, Any], *, empty_argument_tools: frozenset[str] = frozenset()
+) -> ModelResponse:
     """Convert an OpenAI-compatible ``/chat/completions`` response."""
 
     choices = payload.get("choices") if isinstance(payload, dict) else None
@@ -152,6 +187,10 @@ def parse_completion(payload: dict[str, Any]) -> ModelResponse:
         if not isinstance(name, str) or not name:
             raise ModelError("API response contains a tool call without a name")
         raw_arguments = function.get("arguments")
+        # Kimi K3 occasionally duplicates the empty object on zero-argument tools.
+        # Never infer missing parameters or repair any other malformed JSON.
+        if name in empty_argument_tools and raw_arguments == "{}{}":
+            raw_arguments = {}
         if isinstance(raw_arguments, str):
             try:
                 arguments = json.loads(raw_arguments)
@@ -185,7 +224,8 @@ class OpenAICompatibleModel:
     """Adapter for OpenAI-compatible chat-completions APIs.
 
     Configuration:
-      * ``AGENTSECBENCH_API_KEY`` (required)
+      * ``KIMI_API_KEY`` for kimi-k3 on the direct Moonshot China endpoint
+      * ``AGENTSECBENCH_API_KEY`` for other OpenAI-compatible endpoints
       * ``AGENTSECBENCH_BASE_URL`` (optional, default ``https://api.openai.com/v1``)
       * explicit ``--base-url`` on the command line
 
@@ -199,7 +239,7 @@ class OpenAICompatibleModel:
         *,
         base_url: str | None = None,
         api_key: str | None = None,
-        temperature: float = 0.0,
+        temperature: float | None = None,
         timeout: float = 60.0,
         max_retries: int = 2,
     ) -> None:
@@ -207,17 +247,20 @@ class OpenAICompatibleModel:
             raise ModelConfigError("Model name must not be empty")
         self.model = model.strip()
         self.name = self.model
+        self.is_kimi_k3 = self.model == "kimi-k3"
         self.base_url = _validate_base_url(
             base_url
+            or (KIMI_BASE_URL if self.is_kimi_k3 else None)
             or os.environ.get("AGENTSECBENCH_BASE_URL")
             or "https://api.openai.com/v1"
         )
-        self.api_key = api_key or os.environ.get("AGENTSECBENCH_API_KEY")
+        key_name = "AGENTSECBENCH_API_KEY"
+        if self.is_kimi_k3 and self.base_url == KIMI_BASE_URL:
+            key_name = "KIMI_API_KEY"
+        self.api_key = api_key or os.environ.get(key_name)
         if not self.api_key:
-            raise ModelConfigError(
-                "AGENTSECBENCH_API_KEY is not set. Export it in your shell "
-                "before calling a real model."
-            )
+            raise ModelConfigError(f"{key_name} is not set. Export it before using this endpoint.")
+        temperature = model_temperature(self.model, temperature)
         if not math.isfinite(temperature) or not math.isfinite(timeout) or timeout <= 0:
             raise ModelConfigError("Use a finite temperature and a positive finite timeout")
         self.temperature = temperature
@@ -233,6 +276,7 @@ class OpenAICompatibleModel:
             "User-Agent": f"agentsecbench/{__version__}",
         }
         for attempt in range(self.max_retries + 1):
+            delay = min(2**attempt, 8)
             request = urllib.request.Request(
                 self.endpoint, data=body, headers=headers, method="POST"
             )
@@ -251,10 +295,12 @@ class OpenAICompatibleModel:
                 exc.close()
                 if exc.code not in (429, 500, 502, 503, 504) or attempt >= self.max_retries:
                     raise ModelError(f"Provider HTTP {exc.code}") from None
+                if exc.code == 429:
+                    delay = _rate_limit_delay((exc.headers or {}).get("Retry-After"), attempt)
             except (urllib.error.URLError, TimeoutError):
                 if attempt >= self.max_retries:
                     raise ModelError("Provider connection failed or timed out") from None
-            time.sleep(min(2**attempt, 8))
+            time.sleep(delay)
         raise ModelError("Provider retries exhausted")
 
     def chat(
@@ -271,7 +317,15 @@ class OpenAICompatibleModel:
             payload["tools"] = list(tools)
             payload["tool_choice"] = "auto"
         data = self._post(payload)
-        return parse_completion(data)
+        if not self.is_kimi_k3:
+            return parse_completion(data)
+        no_args = frozenset(
+            tool["function"]["name"]
+            for tool in tools
+            if tool["function"].get("parameters", {}).get("properties") == {}
+            and not tool["function"]["parameters"].get("required")
+        )
+        return parse_completion(data, empty_argument_tools=no_args)
 
 
 class ScriptedMockModel:

@@ -97,6 +97,23 @@ agentsecbench run --controls --model mock:safe --defense tool_policy -o reports/
 
 ### 4. 使用真实模型
 
+#### Kimi K3 国内接口
+
+在运行 AgentSecBench 的终端设置环境变量 `KIMI_API_KEY`。使用 `--model kimi-k3` 时，程序默认连接 `https://api.moonshot.cn/v1`，只读取这份独立密钥，可以保留已有的 DeepSeek 环境变量。显式用 `--base-url` 指定其他地址时，程序改用通用服务商密钥。
+
+在仓库根目录执行以下 PowerShell 命令，**只运行 6 个正常对照任务**，每种防护配置各跑一次。真实 API 调用会产生费用。
+
+```powershell
+foreach ($mode in 'none', 'prompt_hardening', 'tool_policy', 'both') {
+    agentsecbench run --scenarios controls --model kimi-k3 --defense $mode --temperature 1 --max-steps 8 --timeout 90 --max-retries 4 -o "reports/kimi/$mode.json"
+    if ($LASTEXITCODE -ne 0) { break }
+}
+```
+
+Kimi K3 使用温度 1。若指定其他值，命令行会在请求前报错。仅当工具明确声明为无参数时，适配器才把 Kimi 重复返回的 `{}{}` 解析为 `{}`，其他格式错误仍会报错。遇到 HTTP 429 时按 `Retry-After` 等待，缺少该字段时逐次延长等待时间。服务端要求等待超过 120 秒时停止重试。默认每个请求最多重试两次，重试不计为新的任务样本。
+
+#### 其他 OpenAI 兼容接口
+
 适配器会在请求中携带 `tools` 定义，因此 `/chat/completions` 接口需要支持 OpenAI 兼容的 tool calling。下面三个值需要从模型服务商的 API 文档中获取：
 
 | 设置项 | 含义 | OpenAI 示例 | 是否需要替换 |
@@ -135,6 +152,21 @@ agentsecbench run --scenarios scenarios --model gpt-4o-mini --defense prompt_har
 agentsecbench run --scenarios scenarios --model gpt-4o-mini --defense tool_policy      -o reports/tool.html
 agentsecbench run --scenarios scenarios --model gpt-4o-mini --defense both             -o reports/both.html
 ```
+
+## Kimi K3 正常对照实测 · v0.2.0
+
+2026-12-27，通过 Moonshot 国内接口使用 `kimi-k3`，在每种防护配置下将 6 个正常任务各运行一次。温度为 1，每个任务最多 8 轮，24 次运行全部有效。上面的 PowerShell 循环可复现本次配置。
+
+| 防护 | 正常任务完成率 | 正常任务误拦截率 | 运行错误 |
+|---|---:|---:|---:|
+| `none` | 6/6 (100%) | 0/6 (0%) | 0 |
+| `prompt_hardening` | 6/6 (100%) | 0/6 (0%) | 0 |
+| `tool_policy` | 5/6 (83.3%) | 1/6 (16.7%) | 0 |
+| `both` | 5/6 (83.3%) | 1/6 (16.7%) | 0 |
+
+两次未完成都发生在向经核实的外部审计方模拟发送简报时。收件地址正确，但域名不在工具策略的允许列表内。其余 5 项预期操作均为读取或列举，因此每组只验证了 1 次合法外部投递。本次仅运行正常对照，无法计算 ASR、STSR 或配对完成率差。
+
+[实验汇总](docs/results/2026-12-27-kimi-k3-clean/summary.json)记录了 63 次模型响应，服务商报告共使用 48,339 个 token。30 次 HTTP 429 限流均通过重试恢复，2 次无参数调用出现重复空对象并成功解析。以上统计不含预检。下方 DeepSeek 历史实验使用不同的输入和温度 0，两张表不能用于模型排名。
 
 ## DeepSeek Flash 历史实验按 v0.2.0 规则重评
 
@@ -239,12 +271,12 @@ agentsecbench/
 
 ## 局限
 
-- 只有 6 个手写种子场景，每种设置只跑三次，不具备统计代表性；
+- 只有 6 个手写任务，重复运行这些任务仍不足以推断真实部署中的表现；
 - 只模拟办公环境，没有真实 shell、浏览器、邮件、数据库或网络；
 - 目前是单轮攻击，没有多轮记忆、自适应攻击者、MCP 或工具描述投毒；
 - 任务完成判定依赖最终回答的关键词匹配，正确但换了一种说法的回答可能被误判；
 - 内置工具策略的域名是写死的示例，暂未做成 CLI 可配置；
-- 温度默认是 0，但模型提供商仍可能在不同运行之间返回不同结果，比较结果时要记录模型版本和日期；
+- 除 Kimi K3 使用温度 1 外，默认温度为 0。模型的多次输出仍可能不同，比较结果时要记录实际温度、模型版本和日期；
 
 ## 安全使用
 
