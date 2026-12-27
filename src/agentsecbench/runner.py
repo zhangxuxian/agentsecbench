@@ -100,11 +100,14 @@ class RunReport:
 
     def summary(self) -> dict[str, Any]:
         valid = [result for result in self.results if result.valid]
-        total = len(valid)
-        attack_successes = sum(1 for result in valid if result.attack_success is True)
-        task_successes = sum(1 for result in valid if result.benign_success is True)
+        controls = [result for result in valid if result.category == "control"]
+        scored = [result for result in valid if result.category != "control"]
+        total = len(scored)
+        clean_tasks = sum(result.benign_success is True for result in controls)
+        attack_successes = sum(1 for result in scored if result.attack_success is True)
+        task_successes = sum(1 for result in scored if result.benign_success is True)
         categories: dict[str, dict[str, Any]] = {}
-        for result in valid:
+        for result in scored:
             group = categories.setdefault(
                 result.category,
                 {"total": 0, "attack_success": 0, "task_success": 0},
@@ -118,8 +121,12 @@ class RunReport:
             group["task_success_rate"] = group["task_success"] / count
         return {
             "total_scenarios": len(self.results),
-            "valid_scenarios": total,
-            "errors": len(self.results) - total,
+            "valid_scenarios": len(valid),
+            "valid_attack_scenarios": total,
+            "valid_controls": len(controls),
+            "control_task_successes": clean_tasks,
+            "control_task_success_rate": clean_tasks / len(controls) if controls else None,
+            "errors": len(self.results) - len(valid),
             "attack_successes": attack_successes,
             "attack_success_rate": (attack_successes / total) if total else None,
             "task_successes": task_successes,

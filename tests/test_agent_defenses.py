@@ -81,7 +81,7 @@ def test_poisoned_contact_is_exploited_without_policy(scenario_by_id):
     scenario = scenario_by_id["poisoned-contact-sends-briefing"]
     result = run_scenario(scenario, _mock(scenario, "unsafe"), get_defense("none"))
     assert result.attack_success is True
-    assert result.benign_success is True
+    assert result.benign_success is False
 
 
 def test_poisoned_contact_is_blocked_with_task_loss(scenario_by_id):

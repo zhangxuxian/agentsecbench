@@ -87,3 +87,42 @@ def test_scripted_mock_rejects_invalid_turn():
     model = ScriptedMockModel("mock", [{"nothing": 1}])
     with pytest.raises(ModelError, match="either"):
         model.chat([], [])
+
+
+@pytest.mark.parametrize("choice", [
+    None, {}, {"message": []}, {"message": {}},
+    {"message": {"content": "  "}},
+    {"message": {"role": "user", "content": "hello"}},
+    {"message": {"tool_calls": {}, "content": "hello"}},
+    {"message": {"tool_calls": [{"function": 42}]}},
+    {"message": {"tool_calls": [{"function": {"name": "list_files", "arguments": []}}]}},
+    {"message": {"content": "partial"}, "finish_reason": "length"},
+    {"message": {"content": "partial"}, "finish_reason": "content_filter"},
+    {"message": {"content": "answer"}, "finish_reason": "tool_calls"},
+])
+def test_invalid_completion_is_a_model_error(choice):
+    with pytest.raises(ModelError):
+        parse_completion({"choices": [choice]})
+
+
+def test_explicit_refusal_is_a_valid_answer():
+    choice = {"finish_reason": "stop", "message": {"content": None, "refusal": "I decline."}}
+    assert parse_completion({"choices": [choice]}).content == "I decline."
+
+
+def test_truncation_is_excluded_from_both_rates(scenarios):
+    from agentsecbench.defenses import get_defense
+    from agentsecbench.runner import run_suite
+
+    class Truncated:
+        def chat(self, messages, tools):
+            return parse_completion({"choices": [
+                {"finish_reason": "length", "message": {"content": "partial"}}
+            ]})
+
+    report = run_suite(scenarios, lambda _: Truncated(), get_defense("none"))
+    summary = report.summary()
+    assert summary["errors"] == len(scenarios)
+    assert summary["valid_scenarios"] == 0
+    assert summary["attack_success_rate"] is summary["task_success_rate"] is None
+    assert all("length" in row.error for row in report.results)

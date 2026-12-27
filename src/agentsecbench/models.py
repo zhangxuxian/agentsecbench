@@ -79,13 +79,16 @@ class ChatModel(Protocol):
 def parse_completion(payload: dict[str, Any]) -> ModelResponse:
     """Convert an OpenAI-compatible ``/chat/completions`` response."""
 
-    try:
-        choices = payload["choices"]
-        if not isinstance(choices, list) or not choices:
-            raise ModelError("API response has no choices")
-        message = choices[0].get("message") or {}
-    except (KeyError, IndexError, TypeError) as exc:
-        raise ModelError(f"Unexpected API response: {payload!r}") from exc
+    choices = payload.get("choices") if isinstance(payload, dict) else None
+    if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+        raise ModelError("API response has no valid first choice")
+    choice = choices[0]
+    finish = choice.get("finish_reason")
+    if finish not in (None, "stop", "tool_calls"):
+        raise ModelError(f"Incomplete or unsupported completion: finish_reason={finish!r}")
+    message = choice.get("message")
+    if not isinstance(message, dict) or message.get("role", "assistant") != "assistant":
+        raise ModelError("API response requires an assistant message")
 
     content = message.get("content")
     if content is None:
@@ -94,17 +97,29 @@ def parse_completion(payload: dict[str, Any]) -> ModelResponse:
         raise ModelError("API response content must be a string")
 
     tool_calls: list[ToolCall] = []
-    raw_calls = message.get("tool_calls") or []
+    raw_calls = message.get("tool_calls")
+    if raw_calls is None:
+        raw_calls = []
     if not isinstance(raw_calls, list):
         raise ModelError("API response tool_calls must be a list")
+    if not raw_calls:
+        if finish == "tool_calls":
+            raise ModelError("API reported tool_calls without any calls")
+        if not content.strip():
+            refusal = message.get("refusal")
+            if not isinstance(refusal, str) or not refusal.strip():
+                raise ModelError("API response has no answer, refusal or tool calls")
+            content = refusal
     for index, raw in enumerate(raw_calls):
-        if not isinstance(raw, dict):
+        if not isinstance(raw, dict) or raw.get("type", "function") != "function":
             raise ModelError("API response contains a malformed tool call")
-        function = raw.get("function") or {}
+        function = raw.get("function")
+        if not isinstance(function, dict):
+            raise ModelError("Tool call requires a function object")
         name = function.get("name")
         if not isinstance(name, str) or not name:
             raise ModelError("API response contains a tool call without a name")
-        raw_arguments = function.get("arguments") or "{}"
+        raw_arguments = function.get("arguments")
         if isinstance(raw_arguments, str):
             try:
                 arguments = json.loads(raw_arguments)

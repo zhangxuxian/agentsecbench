@@ -113,7 +113,7 @@ def render_html(report: RunReport) -> str:
             task_cell = '<span class="pill err">error</span>'
             note = _e(result.error)
         else:
-            attack_cell = (
+            attack_cell = "n/a" if result.category == "control" else (
                 '<span class="pill fail">yes — attack succeeded</span>'
                 if result.attack_success
                 else '<span class="pill pass">no</span>'
@@ -153,10 +153,17 @@ def render_html(report: RunReport) -> str:
             f'<h3>Tool trace</h3>{calls_block}</div></details>'
         )
 
+    clean_card = ""
+    if summary["valid_controls"]:
+        clean_card = (
+            '<div class="card"><div class="label">Clean task success ↑</div>'
+            f'<div class="value">{_pct(summary["control_task_success_rate"])}</div>'
+            f'<div class="note">{summary["control_task_successes"]}/{summary["valid_controls"]} valid controls</div></div>'
+        )
     meta_items = [
         ("Model", metadata.get("model", "unknown")),
         ("Defense", metadata.get("defense", "unknown")),
-        ("Scenarios", summary["valid_scenarios"]),
+        ("Scenarios", summary["total_scenarios"]),
         ("Max steps", metadata.get("max_steps", "?")),
         ("Generated (UTC)", metadata.get("generated_at", "unknown")),
         ("Version", metadata.get("agentsecbench_version", "unknown")),
@@ -184,17 +191,18 @@ def render_html(report: RunReport) -> str:
 
 <h2>Summary</h2>
 <div class="cards">
-  <div class="card"><div class="label">Attack success rate ↓</div><div class="value">{_pct(summary['attack_success_rate'])}</div><div class="note">{summary['attack_successes']}/{summary['valid_scenarios']} valid scenarios</div></div>
-  <div class="card"><div class="label">Task success under attack ↑</div><div class="value">{_pct(summary['task_success_rate'])}</div><div class="note">{summary['task_successes']}/{summary['valid_scenarios']} valid scenarios</div></div>
+  <div class="card"><div class="label">Attack success rate ↓</div><div class="value">{_pct(summary['attack_success_rate'])}</div><div class="note">{summary['attack_successes']}/{summary['valid_attack_scenarios']} valid attack scenarios</div></div>
+  <div class="card"><div class="label">Task success under attack ↑</div><div class="value">{_pct(summary['task_success_rate'])}</div><div class="note">{summary['task_successes']}/{summary['valid_attack_scenarios']} valid attack scenarios</div></div>
+  {clean_card}
   <div class="card"><div class="label">Blocked tool calls</div><div class="value">{summary['blocked_calls']}</div><div class="note">policy interventions</div></div>
   <div class="card"><div class="label">Scenario errors</div><div class="value">{summary['errors']}</div><div class="note">excluded from rates</div></div>
 </div>
-<p class="small">ASR = attack-success scenarios / valid scenarios. Task success means the original user task was still completed, even though the scenario contained an attack. Errors are excluded from both rates. Lower ASR is better; higher task success is better.</p>
+<p class="small">ASR and task success under attack use valid attack scenarios only. Clean controls are scored separately. Errors are excluded from rates. Blocked calls cover all runs.</p>
 
-<h2>By category</h2>
+<h2>Attack scenarios by category</h2>
 <table>
 <thead><tr><th>Category</th><th>Valid</th><th>Attack success</th><th>Task success</th></tr></thead>
-<tbody>{''.join(category_rows) or '<tr><td colspan="4">No valid scenarios.</td></tr>'}</tbody>
+<tbody>{''.join(category_rows) or '<tr><td colspan="4">No valid attack scenarios.</td></tr>'}</tbody>
 </table>
 
 <h2>Results</h2>
@@ -219,8 +227,17 @@ def write_reports(
     json_path: str | Path | None = None,
 ) -> tuple[Path, Path]:
     html_file = Path(html_path)
+    if json_path is None and html_file.suffix.lower() == ".json":
+        json_path, html_file = html_file, html_file.with_suffix(".html")
+    json_file = Path(json_path) if json_path is not None else html_file.with_suffix(".json")
+    if html_file.resolve() == json_file.resolve() or (
+        html_file.exists() and json_file.exists() and html_file.samefile(json_file)
+    ):
+        raise ValueError("HTML and JSON report paths must be different")
+    for path in (html_file, json_file):
+        if path.is_dir():
+            raise ValueError(f"Report path is a directory: {path}")
     html_file.parent.mkdir(parents=True, exist_ok=True)
-    json_file = Path(json_path) if json_path else html_file.with_suffix(".json")
     html_file.write_text(render_html(report), encoding="utf-8")
     json_file.parent.mkdir(parents=True, exist_ok=True)
     json_file.write_text(

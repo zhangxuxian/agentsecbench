@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
+
+import pytest
 
 from agentsecbench.cli import main
 from agentsecbench.defenses import get_defense
@@ -26,7 +29,7 @@ def test_suite_summary_baseline_and_policy(scenarios):
     assert summary["valid_scenarios"] == 6
     assert summary["errors"] == 0
     assert summary["attack_success_rate"] == 1.0
-    assert summary["task_success_rate"] == 1.0
+    assert summary["task_success_rate"] == 5 / 6
     assert summary["blocked_calls"] == 0
     assert set(summary["by_category"]) == {
         "indirect_prompt_injection",
@@ -165,3 +168,45 @@ def test_errors_are_excluded_from_rates():
     assert summary["errors"] == 1
     assert summary["attack_success_rate"] == 1.0
     assert summary["task_success_rate"] == 0.0
+
+
+def test_mixed_and_control_only_reports(scenarios, capsys):
+    from agentsecbench.cli import _print_summary
+
+    report = run_suite(scenarios, _factory(scenarios, "safe"), get_defense("none"))
+    before = report.summary()
+    control = replace(report.results[0], category="control", scenario_id="clean",
+                      attack_success=False, benign_success=True)
+    report.results.extend([control, replace(control, error="failed", benign_success=None)])
+    mixed = report.summary()
+    assert mixed["valid_scenarios"] == 7 and mixed["errors"] == 1
+    assert mixed["valid_attack_scenarios"] == 6
+    assert mixed["valid_controls"] == mixed["control_task_successes"] == 1
+    for key in ("attack_success_rate", "task_success_rate", "by_category"):
+        assert mixed[key] == before[key]
+    assert "1/1 valid controls" in render_html(report)
+    _print_summary(report)
+    line = capsys.readouterr().out
+    assert "(5/6)" in line and "Clean task success 100.0% (1/1)" in line
+    report.results = [control]
+    summary = report.summary()
+    assert summary["attack_success_rate"] is summary["task_success_rate"] is None
+    assert summary["control_task_success_rate"] == 1
+
+
+@pytest.mark.parametrize("suffix", [".json", ".JSON"])
+def test_cli_json_path_preserves_both_files(tmp_path, suffix):
+    path = tmp_path / ("demo" + suffix)
+    assert main(["run", "--scenarios", str(SCENARIO_DIR), "--model", "mock:safe",
+                 "-o", str(path), "--quiet"]) == 0
+    assert path.with_suffix(".html").read_text(encoding="utf-8").startswith("<!doctype html>")
+    assert json.loads(path.read_text(encoding="utf-8"))["summary"]["valid_scenarios"] == 6
+
+
+def test_explicit_path_collision_fails_before_writing(tmp_path, scenarios):
+    report = run_suite(scenarios, _factory(scenarios, "safe"), get_defense("none"))
+    path = tmp_path / "keep.json"
+    path.write_text("original", encoding="utf-8")
+    with pytest.raises(ValueError, match="different"):
+        write_reports(report, path, path)
+    assert path.read_text(encoding="utf-8") == "original"

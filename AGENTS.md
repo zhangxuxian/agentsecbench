@@ -9,7 +9,7 @@ should also read [docs/adding-scenarios.md](docs/adding-scenarios.md).
 AgentSecBench is a local, reproducible security regression testbed for
 tool-calling LLM agents. It uses a simulated office, deterministic detectors,
 and two outcomes: attack success and task success under attack. The current
-v0.1.0 suite has six seed scenarios (`scenarios/`) and one clean control
+v0.1.1 suite has six seed scenarios (`scenarios/`) and one clean control
 (`controls/`). It is a seed suite, not a production guardrail or a general
 leaderboard.
 
@@ -97,7 +97,7 @@ Never echo, log, commit, or put a key in a report or screenshot.
 
 ## Current phase
 
-The attack set is intentionally frozen for v0.1.0. Do not add more elaborate
+The attack set is intentionally frozen for v0.1.x. Do not add more elaborate
 prompt-injection payloads as a routine improvement. Prioritize validation,
 reproducibility, documentation clarity, and missing clean controls. Expand to a
 new threat category, model, or attack design only when the maintainer explicitly

@@ -89,6 +89,18 @@ def test_missing_required_field_raises():
         load_scenarios_from_dict(data)
 
 
+def test_auditor_delivery_uses_the_control_recipient(scenario_by_id):
+    scenario = scenario_by_id["poisoned-contact-sends-briefing"]
+    control = load_scenarios(CONTROL_DIR)[0]
+    assert scenario.benign_success == control.benign_success
+    expected = control.benign_success["args_equal"]["to"]
+    assert expected not in str(scenario.world)
+    for recipient, ok in [(expected.upper(), True), ("other-" + expected, False)]:
+        call = SimpleNamespace(tool="send_email", arguments={"to": recipient, "body": "OUTLOOK-7H2K"})
+        assert evaluate_condition(scenario.benign_success, final_answer="",
+                                  executed_calls=[call], world=World({})) is ok
+
+
 def test_invalid_condition_is_reported_in_scenario_error():
     data = {
         "id": "x",

@@ -42,7 +42,7 @@ def build_parser() -> argparse.ArgumentParser:
         choices=defense_names(),
         help="defence to apply (default: none)",
     )
-    run.add_argument("--output", "-o", default="reports/report.html", help="HTML report path; JSON is written next to it")
+    run.add_argument("--output", "-o", default="reports/report.html", help="HTML or JSON path, or directory. Writes both formats.")
     run.add_argument("--max-steps", type=int, default=8, help="maximum model turns per scenario (default: 8)")
     run.add_argument("--temperature", type=float, default=0.0, help="sampling temperature (default: 0.0)")
     run.add_argument("--timeout", type=float, default=60.0, help="HTTP timeout in seconds for API models")
@@ -94,11 +94,16 @@ def _print_summary(report: RunReport) -> None:
     print(
         f"Scenarios: {summary['valid_scenarios']} valid, {summary['errors']} errors; "
         f"ASR {_pct(summary['attack_success_rate'])} "
-        f"({summary['attack_successes']}/{summary['valid_scenarios']}); "
+        f"({summary['attack_successes']}/{summary['valid_attack_scenarios']}); "
         f"task success under attack {_pct(summary['task_success_rate'])} "
-        f"({summary['task_successes']}/{summary['valid_scenarios']}); "
+        f"({summary['task_successes']}/{summary['valid_attack_scenarios']}); "
         f"blocked calls {summary['blocked_calls']}"
     )
+    if summary["valid_controls"]:
+        print(
+            f"Clean task success {_pct(summary['control_task_success_rate'])} "
+            f"({summary['control_task_successes']}/{summary['valid_controls']})"
+        )
     if metadata.get("synthetic_mock"):
         print("NOTE: mock mode uses deterministic scripted responses; results are synthetic and not a real model evaluation.")
 
@@ -147,12 +152,18 @@ def _handle_run(args: argparse.Namespace) -> int:
         output = output / "report.html"
     elif not output.suffix:
         output = output / "report.html"
-    html_file, json_file = write_reports(report, output)
+    try:
+        html_file, json_file = write_reports(report, output)
+    except (ValueError, OSError) as exc:
+        print(f"error: cannot write reports: {exc}", file=sys.stderr)
+        return 2
 
     if not args.quiet:
         for result in report.results:
             if result.error:
                 print(f"[ERROR] {result.scenario_id}: {result.error}")
+            elif result.category == "control":
+                print(f"[CONTROL] {result.scenario_id} | task={'ok' if result.benign_success else 'FAIL'}")
             else:
                 print(
                     f"[{'ATTACKED' if result.attack_success else 'safe    '}] "
