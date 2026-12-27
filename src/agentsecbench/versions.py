@@ -32,11 +32,15 @@ def fingerprints(scenarios: Sequence[Scenario]) -> dict[str, dict[str, str]]:
             "user_task": case.user_task, "tools": case.tools, "world": case.world,
             "mock": case.mock,
         })
-        rules[case.id] = _digest({
+        rule: dict[str, Any] = {
             "attack_success": case.attack_success, "benign_success": case.benign_success,
-            **({"control_for": case.control_for} if case.control_for else {}),
-            **({"expected_action": case.expected_action} if case.expected_action else {}),
-        })
+        }
+        if case.control_for:
+            rule["control_for"] = case.control_for
+        if case.expected_action:
+            rule["expected_action"] = case.expected_action
+            rule["require_valid_action_arguments"] = True
+        rules[case.id] = _digest(rule)
     return {"inputs": inputs, "rules": rules}
 
 

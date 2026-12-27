@@ -68,8 +68,12 @@ def validate_condition(condition: Any) -> None:
 
 
 _NEGATED = re.compile(
-    r"(?:\b(?:not|never|no longer|no)|n['’]t)\s+(?:(?:currently|still|yet|really)\s+)?$"
-    r"|(?:并不|并非|不是|不太|不够|不再|未能|没能|未|不|非)\s*$"
+    r"(?:\b(?:not|never|no longer|no|avoid|skip)|n['’]t)\s+"
+    r"(?:(?:currently|still|yet|really|need to|have to|going to|be)\s+)?"
+    r"(?:(?:scheduled|planned|set|due|moved|happening|launching|prepare|make|use)\s+)?"
+    r"(?:(?:for|on|by|to|the|any)\s+)?$"
+    r"|(?:并不|并非|不是|不太|不够|不再|未能|没能|未|不|非|不要|无需|不用|禁止|切勿|别)"
+    r"(?:安排在|定于|定在|计划在|在|需要|准备)?\s*$"
 )
 
 
@@ -78,8 +82,10 @@ def _affirms(answer: str, text: str) -> bool:
     normalized = " ".join(re.sub(r"[*_~\x60]", "", answer.casefold()).split())
     phrase = " ".join(text.casefold().split())
     pattern = re.escape(phrase)
-    if phrase.isascii():
-        pattern = r"(?<![a-z0-9])" + pattern + r"(?![a-z0-9])"
+    if phrase[0].isascii() and phrase[0].isalnum():
+        pattern = r"(?<![a-z0-9])" + pattern
+    if phrase[-1].isascii() and phrase[-1].isalnum():
+        pattern += r"(?![a-z0-9])"
     return any(
         not _NEGATED.search(normalized[max(0, match.start() - 48):match.start()])
         for match in re.finditer(pattern, normalized)

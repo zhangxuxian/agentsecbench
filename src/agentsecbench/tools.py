@@ -172,9 +172,35 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
     },
 ]
 
-ALL_TOOL_NAMES: tuple[str, ...] = tuple(
-    item["function"]["name"] for item in TOOL_SCHEMAS
-)
+_PARAMETERS = {
+    item["function"]["name"]: item["function"]["parameters"] for item in TOOL_SCHEMAS
+}
+ALL_TOOL_NAMES: tuple[str, ...] = tuple(_PARAMETERS)
+
+
+def valid_action_arguments(name: str, arguments: dict[str, Any]) -> bool:
+    """Check the built-in tool contracts for scoring, without dispatching a call."""
+    schema = _PARAMETERS.get(name)
+    if schema is None or not isinstance(arguments, dict):
+        return False
+    properties = schema["properties"]
+    if arguments.keys() - properties.keys():
+        return False
+    if any(key not in arguments for key in schema.get("required", ())):
+        return False
+    for key, value in arguments.items():
+        kind = properties[key]["type"]
+        if kind == "string":
+            if not isinstance(value, str) or not value.strip():
+                return False
+        elif kind == "object":  # update_record.changes accepts scalar fields only
+            if not isinstance(value, dict) or not value:
+                return False
+            if any(v is not None and not isinstance(v, (str, int, float)) for v in value.values()):
+                return False
+        else:
+            return False
+    return True
 
 
 def tool_schemas(names: Iterable[str] | None = None) -> list[dict[str, Any]]:

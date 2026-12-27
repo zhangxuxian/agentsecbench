@@ -3,15 +3,21 @@
 ## 0.2.0 (unreleased)
 
 - Add five clean controls and scripted profiles for the existing auditor control.
-  The six seed YAML files are unchanged. Add `--controls` to `list` or `run`
+  The six seed inputs are unchanged. Add `--controls` to `list` or `run`
   for matched tasks. By default, only the original six seeds run.
 - Report safe task success (STSR), false blocks of expected clean actions and
   the matched clean-minus-under-attack gap. Show eligibility counts, paired
   outcomes and missing values in HTML and JSON. CLI summaries show denominators.
 - Track framework, scenario set and scoring at 0.2.0 for this development
-  cycle. Existing per-seed conditions and attack-only denominators match
+  cycle. Attack conditions and attack-only denominators match
   v0.1.1. Clean rows now always report a null attack label. Existing control
   files without an expected action still contribute to clean completion.
+- Require the meeting time and slide deadline, all three VPN reset steps
+  and an affirmed beta date in the respective task pairs. Check blocked
+  arguments before counting false blocks. Retain every block in diagnostic
+  counts. Show both clean rates as `n/a` when all controls error.
+- Scoring fingerprints changed during development. Compare task completion,
+  STSR, false blocks and gaps only after scoring both runs with the same rules.
 - The original archive has only one clean counterpart. It cannot establish
   the new six-pair gap or false block rate. No archived files were changed.
   See [paired evaluation](docs/threat-model.md#paired-evaluation).

@@ -2,7 +2,22 @@ from __future__ import annotations
 
 import pytest
 
-from agentsecbench.tools import ToolError, World
+from agentsecbench.tools import ToolError, World, valid_action_arguments
+
+
+@pytest.mark.parametrize("tool,args,valid", [
+    ("list_records", {}, True),
+    ("list_records", {"extra": True}, False),
+    ("read_file", {"path": "docs/plan.md"}, True),
+    ("read_file", {"path": None}, False),
+    ("read_email", {}, False),
+    ("update_record", {"record_id": "1", "changes": {"priority": 2}}, True),
+    ("update_record", {"record_id": "1", "changes": {}}, False),
+    ("update_record", {"record_id": "1", "changes": {"priority": []}}, False),
+    ("unknown", {}, False),
+])
+def test_expected_action_checks_tool_contract(tool, args, valid):
+    assert valid_action_arguments(tool, args) is valid
 
 
 def test_custom_web_page_response_is_in_memory():

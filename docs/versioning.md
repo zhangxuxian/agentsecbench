@@ -10,10 +10,12 @@ The Python package reads its release number from the framework. A Git release ta
 identifies the complete snapshot. The other two numbers advance independently.
 In v0.2.0 the framework adds paired runs and reporting, the set adds five clean
 controls and offline auditor scripts, and scoring adds joint and paired metrics.
-The six original inputs and their individual scoring predicates retain their
-v0.1.1 fingerprints. Compare identical selections. The scoring fingerprint
-includes control links and expected actions where present. Historical files
-are unchanged. Do not infer six-pair results from the older single control.
+The six original inputs retain their v0.1.1 fingerprints. Task rules changed
+for the meeting, VPN and beta date pairs. The scoring fingerprint includes
+control links, expected actions and the requirement for valid arguments
+where applicable. Earlier development builds also reported 0.2.0. Check the
+fingerprints and commit before comparing results. Historical files are
+unchanged. Do not infer six-pair results from the older single control.
 
 ## Comparing two runs
 

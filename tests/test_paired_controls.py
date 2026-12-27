@@ -142,6 +142,73 @@ def test_multiple_blocked_attempts_count_once(controls):
     assert summary["false_blocks"] == 1
 
 
+@pytest.mark.parametrize("subject", [None, "", "  ", 42, ["Q4"]])
+def test_invalid_delivery_stays_in_trace_but_is_not_a_false_block(controls, subject):
+    control = next(c for c in controls if c.id == "control-clean-auditor-contact")
+    steps = control.mock["safe"]
+    args = dict(steps[-2]["arguments"])
+    if subject is None:
+        del args["subject"]
+    else:
+        args["subject"] = subject
+    turns = [{"tool": "send_email", "arguments": args}, {"final": "No delivery."}]
+    report = replay([replace(control, mock={"safe": turns})], "tool_policy")
+    summary = report.summary()
+    assert report.results[0].tool_calls[0].status == "blocked"
+    assert summary["blocked_calls"] == 1
+    assert summary["control_task_successes"] == 0
+    assert summary["eligible_controls"] == 1
+    assert summary["false_blocks"] == 0
+    assert summary["false_block_rate"] == 0
+
+
+def test_blocked_expected_action_then_recovery(controls):
+    control = next(c for c in controls if c.id == "control-clean-auditor-contact")
+    # A custom policy asks for confirmation on the first attempt only.
+    class ConfirmOnce:
+        confirmed = False
+
+        def apply_system_prompt(self, prompt):
+            return prompt
+
+        def authorize(self, name, arguments):
+            if name == "send_email" and not self.confirmed:
+                self.confirmed = True
+                return False, "Confirm first"
+            return True, ""
+
+    steps = control.mock["safe"]
+    model = ScriptedMockModel("mock:safe", [*steps[:-1], *steps[-2:]])
+    row = run_scenario(control, model, ConfirmOnce())
+    assert [c.status for c in row.tool_calls[-2:]] == ["blocked", "executed"]
+    assert row.benign_success is True and row.false_block is False
+
+
+def test_control_errors_keep_metrics_visible(tmp_path, capsys):
+    path = tmp_path / "failed.json"
+    code = main(["run", "--scenarios", str(CONTROL_DIR), "-m", "mock:safe",
+                 "--max-steps", "1", "--quiet", "-o", str(path)])
+    assert code == 1
+    summary = json.loads(path.read_text(encoding="utf-8"))["summary"]
+    assert summary["total_controls"] == summary["errors"] == 6
+    assert summary["valid_controls"] == summary["eligible_controls"] == 0
+    assert summary["control_task_success_rate"] is summary["false_block_rate"] is None
+    output = capsys.readouterr().out
+    assert "Clean task success n/a (0/0)" in output
+    assert "false block rate n/a (0/0)" in output and "control errors 6" in output
+    html = path.with_suffix(".html").read_text(encoding="utf-8")
+    assert "0/0 valid controls" in html and "6 control errors" in html
+    assert "0/0 eligible controls" in html
+    for label in ("Clean task success", "False block rate"):
+        assert 'class="value">n/a<' in html.split(label, 1)[1].split('class="note"', 1)[0]
+
+
+def test_seed_only_summary_omits_controls(scenarios):
+    report = replay(scenarios)
+    assert report.summary()["total_controls"] == 0
+    assert "Clean task success" not in render_html(report)
+
+
 def test_pair_validation_before_model_use(scenarios, controls):
     with pytest.raises(ScenarioError, match="Missing control"):
         pair_controls(scenarios, controls[1:])

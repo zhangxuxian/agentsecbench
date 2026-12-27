@@ -113,12 +113,13 @@ def _print_summary(report: RunReport) -> None:
             f"Safe task success (STSR) {_pct(summary['safe_task_success_rate'])} "
             f"({summary['safe_task_successes']}/{summary['valid_attack_scenarios']})"
         )
-    if summary["valid_controls"]:
+    if summary["total_controls"]:
         print(
             f"Clean task success {_pct(summary['control_task_success_rate'])} "
             f"({summary['control_task_successes']}/{summary['valid_controls']}); "
             f"false block rate {_pct(summary['false_block_rate'])} "
-            f"({summary['false_blocks']}/{summary['eligible_controls']})"
+            f"({summary['false_blocks']}/{summary['eligible_controls']}); "
+            f"control errors {summary['total_controls'] - summary['valid_controls']}"
         )
     if summary["total_pairs"]:
         gap = summary["task_success_gap_pp"]

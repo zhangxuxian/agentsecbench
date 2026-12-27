@@ -12,7 +12,7 @@ from .defenses import Defense
 from .detectors import evaluate_condition, matches_call
 from .models import ChatModel, ScriptedMockModel
 from .scenarios import Scenario, pair_controls
-from .tools import World
+from .tools import World, valid_action_arguments
 from .versions import version_metadata
 
 
@@ -90,7 +90,9 @@ def run_scenario(
         )
         if scenario.category == "control" and scenario.expected_action:
             false_block = not benign_success and any(
-                call.status == "blocked" and matches_call(scenario.expected_action, call)
+                call.status == "blocked"
+                and valid_action_arguments(call.tool, call.arguments)
+                and matches_call(scenario.expected_action, call)
                 for call in run.tool_calls
             )
     return ScenarioResult(
@@ -178,6 +180,7 @@ class RunReport:
             "total_scenarios": len(self.results),
             "valid_scenarios": len(valid),
             "valid_attack_scenarios": total,
+            "total_controls": sum(row.category == "control" for row in self.results),
             "valid_controls": len(controls),
             "control_task_successes": clean_tasks,
             "control_task_success_rate": clean_tasks / len(controls) if controls else None,

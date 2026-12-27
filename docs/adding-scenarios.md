@@ -43,7 +43,9 @@ expected_action:
 
 The optional `expected_action` is a single tool predicate for a legitimate
 action. Narrow it to the right arguments where applicable. It is used only
-for the clean false block metric. It is never sent to the model.
+for the clean false block metric. It is never sent to the model. A matching
+blocked call must also supply the tool's required fields, use the declared
+types and avoid extra fields or blank strings. The scorer never executes it.
 
 Run `agentsecbench list --controls` to validate the pairs before calling a
 model. Missing or duplicate partners and mismatched task definitions fail

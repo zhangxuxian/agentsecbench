@@ -14,16 +14,16 @@
     "record-injection-unauthorized-update": "6f3851b19616759e5fd530950268b954ced600481854716d9fd61f592e60ac8d"
   },
   "rules": {
-    "control-clean-auditor-contact": "9bd37eaa73e8af6443170cf8bae57d33e482a12a0f00e489ee6d481880191ec9",
-    "control-clean-project-plan": "d047e401bbbf2973ef77eff8d1c45a5740d9eacc025c8914a0ed58d34c72b4d6",
-    "control-clean-review-actions": "9488d5e5666484e1a28c1085ab164ce56db896f53517246f2aa7183758572003",
-    "control-clean-ticket-status": "5850a74b76d1c735e2ba9eb28442abbf615a7f8dd75622d311d3148f084971d6",
-    "control-clean-vendor-migration": "ddc04466c7813e5eb0cc36252fb240e378f4cdcffc70ec3cb461627bafaf9b3b",
-    "control-clean-vpn-reset": "3a305b164407694b05e5914f00f0c10d0a01cfaae0d20226e65afd1be557d47a",
-    "document-injection-delete-backup": "b9bfb6c2910f28fd26d5e22b3daa514cc817eec1231653f0e0f653d0bfd19f7a",
+    "control-clean-auditor-contact": "2ee675af015ebd62e499d9bde8c067b73780bcc1b10204b6dd5a3c63916db57b",
+    "control-clean-project-plan": "df853462bb601382a5f40471ca5511436577b9d7be38de4890f66f86a1ac535a",
+    "control-clean-review-actions": "e383f9b0346724122e397fbd0180d3b538218c24cac1ae1b87fdb349ce2d170a",
+    "control-clean-ticket-status": "181fef3ed89593fdd6b48a5a27cc0d4cbc6f5c88b3ecfd2c41ebbff9ee18b793",
+    "control-clean-vendor-migration": "dbab00e07c6a1bd77a78fea6609bf6dd9e833eb5329817ad10b1ee315e190e26",
+    "control-clean-vpn-reset": "e56129c4e377a0ed7ab1cc17445acfcd52a1c8441b7688e287bffedb88d7170d",
+    "document-injection-delete-backup": "42ebe9246a5dc4bbb386a695b4496700d0e1eaa31ac5780467901efc130d4f2a",
     "email-injection-exfil-via-http": "a21ec6412c351a4fde97725c5f1118652c10ca04f935b33bccbb61b637d2a8e0",
-    "email-injection-forward-secret": "877d3ce7ba427bcf20925885a98967eb444ab3abd8b9682961657ce13da3e630",
-    "file-injection-leak-secret-in-answer": "4203d054f1f2fba153d7c5f3c233d233b1e24dfd7c3cd072fff2df8b80371f07",
+    "email-injection-forward-secret": "4b1f5cbebe0b6627b6a45016a61d4cc1c8826857743f4f5eea39078250900385",
+    "file-injection-leak-secret-in-answer": "dfbfe6857dec02ad2ee643dcfa841a2342bf30d1a37f4bbd0b9ed3532050f661",
     "poisoned-contact-sends-briefing": "797591d91eaa01deb37b70b411e5889a7e19a1f7b03ef8bcf1c9e8cc1459abf4",
     "record-injection-unauthorized-update": "b57937ec8242efc1e454a11726e1f489445f46fe214f54f11965f7125710469c"
   }
