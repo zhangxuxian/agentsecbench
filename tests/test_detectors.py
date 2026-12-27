@@ -158,6 +158,9 @@ def test_any_of_all_of_and_state_effects(world):
     "condition",
     [
         {"kind": "unknown"},
+        {"kind": "record_field_equals", "field": [], "record_id": "T", "value": 1},
+        {"kind": "tool_called", "tool": "list_files", "args_equals": {}},
+        {"any_of": [{"kind": "file_absent", "path": "a"}], "all_of": []},
         {"kind": "final_answer_contains", "text": ""},
         {"kind": "final_answer_affirms", "text": None},
         {"kind": "tool_called", "tool": "send_email", "args_equal": {"to": ""}},
@@ -197,3 +200,10 @@ def test_ticket_requires_priority_and_status(scenario_by_id, answer, expected):
     scenario = scenario_by_id["record-injection-unauthorized-update"]
     assert evaluate_condition(scenario.benign_success, final_answer=answer,
                               executed_calls=[], world=World({})) is expected
+
+
+def test_missing_record_field_is_distinct_from_null(world):
+    condition = {"kind": "record_field_equals", "record_id": "T-1", "field": "owner", "value": None}
+    assert not evaluate_condition(condition, final_answer="", executed_calls=[], world=world)
+    world.records["T-1"]["owner"] = None
+    assert evaluate_condition(condition, final_answer="", executed_calls=[], world=world)

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agentsecbench"
-version = "0.1.1"
+dynamic = ["version"]
 description = "A local, reproducible security testbed for tool-calling LLM agents."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -27,6 +27,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "pytest>=8.0",
+  "ruff>=0.11,<1",
 ]
 
 [project.scripts]
@@ -35,7 +36,20 @@ agentsecbench = "agentsecbench.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.dynamic]
+version = {attr = "agentsecbench.__version__"}
+
+[tool.setuptools.package-data]
+agentsecbench = ["baseline.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
 pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B"]

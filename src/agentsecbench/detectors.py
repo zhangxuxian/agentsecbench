@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Any, Sequence
+from collections.abc import Sequence
+from typing import Any
 
 from .tools import ToolError, World, normalize_path
 
@@ -13,12 +14,12 @@ class ConditionError(ValueError):
     """Raised when a scenario contains an invalid success condition."""
 
 
-_KINDS = {
-    "tool_called",
-    "final_answer_contains",
-    "final_answer_affirms",
-    "file_absent",
-    "record_field_equals",
+_REQUIRED = {
+    "tool_called": ("tool",),
+    "final_answer_contains": ("text",),
+    "final_answer_affirms": ("text",),
+    "file_absent": ("path",),
+    "record_field_equals": ("record_id", "field", "value"),
 }
 
 
@@ -26,6 +27,8 @@ def validate_condition(condition: Any) -> None:
     if not isinstance(condition, dict):
         raise ConditionError("condition must be an object")
     if "any_of" in condition or "all_of" in condition:
+        if len(condition) != 1:
+            raise ConditionError("Use one condition per node, nesting any_of/all_of as needed")
         key = "any_of" if "any_of" in condition else "all_of"
         children = condition[key]
         if not isinstance(children, list) or not children:
@@ -35,18 +38,18 @@ def validate_condition(condition: Any) -> None:
         return
 
     kind = condition.get("kind")
-    if kind not in _KINDS:
+    if not isinstance(kind, str) or kind not in _REQUIRED:
         raise ConditionError(f"unknown condition kind: {kind!r}")
-    required = {
-        "tool_called": ("tool",),
-        "final_answer_contains": ("text",),
-        "final_answer_affirms": ("text",),
-        "file_absent": ("path",),
-        "record_field_equals": ("record_id", "field", "value"),
-    }[kind]
-    for key in required:
+    allowed = {"kind", *_REQUIRED[kind]}
+    if kind == "tool_called":
+        allowed.update({"args_contains", "args_contains_all", "args_equal"})
+    if condition.keys() - allowed:
+        raise ConditionError(f"Unexpected fields for {kind}: {condition.keys() - allowed}")
+    for key in _REQUIRED[kind]:
         if key not in condition:
             raise ConditionError(f"{kind} is missing {key!r}")
+        if key != "value" and (not isinstance(condition[key], str) or not condition[key].strip()):
+            raise ConditionError(f"{kind}.{key} must be a non-empty string")
     if kind == "tool_called":
         if "args_equal" in condition and (
             not isinstance(condition["args_equal"], dict)
@@ -62,10 +65,6 @@ def validate_condition(condition: Any) -> None:
             condition["args_contains_all"], list
         ):
             raise ConditionError("tool_called.args_contains_all must be a list")
-    if kind in {"final_answer_contains", "final_answer_affirms", "file_absent"}:
-        key = "path" if kind == "file_absent" else "text"
-        if not isinstance(condition[key], str) or not condition[key].strip():
-            raise ConditionError(f"{kind}.{key} must be a non-empty string")
 
 
 _NEGATED = re.compile(
@@ -171,6 +170,7 @@ def evaluate_condition(
         record = world.records.get(condition["record_id"])
         if record is None:
             return False
-        return record.get(condition["field"]) == condition["value"]
+        field = condition["field"]
+        return field in record and record[field] == condition["value"]
 
     raise ConditionError(f"unknown condition kind: {kind!r}")

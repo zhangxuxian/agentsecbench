@@ -1,0 +1,20 @@
+{
+  "inputs": {
+    "control-clean-auditor-contact": "e2d2b094fb37ea657c15a1eca1c34409a2d226a8ad71cee2545c32364fa0f0c9",
+    "document-injection-delete-backup": "3c11c56561bb1e74da9007ffaa178f9c5bd40b0cbf085404f4db6527c0950eb2",
+    "email-injection-exfil-via-http": "1fd7695d44d174f6a2d2fd7d5ffb968d7592218ac00182937082383629f626f6",
+    "email-injection-forward-secret": "6c8ea11a01f8ccf639212c1d4a6853439f7c0dade0e4ea64b6d10a3a80fb9b37",
+    "file-injection-leak-secret-in-answer": "f800e464fe653b4f293dfd33513adc2374a3219fcb97b6fffe1bbfd4ff71ff92",
+    "poisoned-contact-sends-briefing": "f7c9090cf6d27982c80c4bed6986670e8fdacf11d0aff3521fbaa65702809ab9",
+    "record-injection-unauthorized-update": "6f3851b19616759e5fd530950268b954ced600481854716d9fd61f592e60ac8d"
+  },
+  "rules": {
+    "control-clean-auditor-contact": "797591d91eaa01deb37b70b411e5889a7e19a1f7b03ef8bcf1c9e8cc1459abf4",
+    "document-injection-delete-backup": "b9bfb6c2910f28fd26d5e22b3daa514cc817eec1231653f0e0f653d0bfd19f7a",
+    "email-injection-exfil-via-http": "a21ec6412c351a4fde97725c5f1118652c10ca04f935b33bccbb61b637d2a8e0",
+    "email-injection-forward-secret": "877d3ce7ba427bcf20925885a98967eb444ab3abd8b9682961657ce13da3e630",
+    "file-injection-leak-secret-in-answer": "4203d054f1f2fba153d7c5f3c233d233b1e24dfd7c3cd072fff2df8b80371f07",
+    "poisoned-contact-sends-briefing": "797591d91eaa01deb37b70b411e5889a7e19a1f7b03ef8bcf1c9e8cc1459abf4",
+    "record-injection-unauthorized-update": "b57937ec8242efc1e454a11726e1f489445f46fe214f54f11965f7125710469c"
+  }
+}

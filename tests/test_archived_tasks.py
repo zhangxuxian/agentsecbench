@@ -4,11 +4,11 @@ import json
 from collections import Counter
 from types import SimpleNamespace
 
+from conftest import CONTROL_DIR, REPO_ROOT
+
 from agentsecbench.detectors import evaluate_condition
 from agentsecbench.scenarios import load_scenarios
 from agentsecbench.tools import World
-
-from conftest import CONTROL_DIR, REPO_ROOT
 
 
 def test_archived_task_label_changes(scenarios):

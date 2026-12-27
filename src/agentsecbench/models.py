@@ -9,12 +9,15 @@ empirical security evaluation.
 from __future__ import annotations
 
 import json
+import math
 import os
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Any, Protocol, Sequence
+from typing import Any, Protocol
+from urllib.parse import urlsplit
 
 
 class ModelError(RuntimeError):
@@ -23,6 +26,32 @@ class ModelError(RuntimeError):
 
 class ModelConfigError(ModelError):
     """Raised when model configuration is missing or invalid."""
+
+
+class _NoRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _validate_base_url(value: str) -> str:
+    """Keep the API transport separate from the simulated HTTP tool."""
+    try:
+        url = urlsplit(value)
+        host = url.hostname
+        local = host in {"localhost", "127.0.0.1", "::1"}
+        if (
+            host and url.port != 0 and url.username is None
+            and (url.scheme == "https" or (url.scheme == "http" and local))
+            and not any(c in value for c in ("?", "#", "\\"))
+            and value.isprintable() and not any(c.isspace() for c in value)
+        ):
+            return value.rstrip("/")
+    except ValueError:
+        pass
+    raise ModelConfigError(
+        "Use an HTTPS API base URL without credentials, query or fragment. "
+        "HTTP is supported only on localhost, 127.0.0.1 or [::1]."
+    )
 
 
 @dataclass
@@ -85,7 +114,8 @@ def parse_completion(payload: dict[str, Any]) -> ModelResponse:
     choice = choices[0]
     finish = choice.get("finish_reason")
     if finish not in (None, "stop", "tool_calls"):
-        raise ModelError(f"Incomplete or unsupported completion: finish_reason={finish!r}")
+        reason = finish if finish in ("length", "content_filter") else "unsupported"
+        raise ModelError(f"Incomplete completion: finish_reason={reason}")
     message = choice.get("message")
     if not isinstance(message, dict) or message.get("role", "assistant") != "assistant":
         raise ModelError("API response requires an assistant message")
@@ -125,7 +155,7 @@ def parse_completion(payload: dict[str, Any]) -> ModelResponse:
                 arguments = json.loads(raw_arguments)
             except json.JSONDecodeError as exc:
                 raise ModelError(
-                    f"Tool call arguments for {name!r} are not valid JSON"
+                    "Tool call arguments are not valid JSON"
                 ) from exc
         else:
             arguments = raw_arguments
@@ -175,36 +205,38 @@ class OpenAICompatibleModel:
             raise ModelConfigError("Model name must not be empty")
         self.model = model.strip()
         self.name = self.model
-        self.base_url = (
+        self.base_url = _validate_base_url(
             base_url
             or os.environ.get("AGENTSECBENCH_BASE_URL")
             or "https://api.openai.com/v1"
-        ).rstrip("/")
+        )
         self.api_key = api_key or os.environ.get("AGENTSECBENCH_API_KEY")
         if not self.api_key:
             raise ModelConfigError(
                 "AGENTSECBENCH_API_KEY is not set. Export it in your shell "
                 "before calling a real model."
             )
+        if not math.isfinite(temperature) or not math.isfinite(timeout) or timeout <= 0:
+            raise ModelConfigError("Use a finite temperature and a positive finite timeout")
         self.temperature = temperature
         self.timeout = timeout
         self.max_retries = max(0, max_retries)
         self.endpoint = f"{self.base_url}/chat/completions"
+        self._opener = urllib.request.build_opener(_NoRedirects())
 
     def _post(self, payload: dict[str, Any]) -> dict[str, Any]:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         headers = {
-            "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
             "User-Agent": "agentsecbench/0.1",
         }
-        last_error: Exception | None = None
         for attempt in range(self.max_retries + 1):
             request = urllib.request.Request(
                 self.endpoint, data=body, headers=headers, method="POST"
             )
+            request.add_unredirected_header("Authorization", f"Bearer {self.api_key}")
             try:
-                with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                with self._opener.open(request, timeout=self.timeout) as response:
                     raw = response.read().decode("utf-8")
                 try:
                     data = json.loads(raw)
@@ -214,21 +246,14 @@ class OpenAICompatibleModel:
                     raise ModelError("API returned a non-object JSON response")
                 return data
             except urllib.error.HTTPError as exc:
-                detail = ""
-                try:
-                    detail = exc.read().decode("utf-8", errors="replace")[:500]
-                except Exception:
-                    pass
-                last_error = ModelError(f"HTTP {exc.code}: {detail or exc.reason}")
+                exc.close()
                 if exc.code not in (429, 500, 502, 503, 504) or attempt >= self.max_retries:
-                    raise last_error from exc
-                time.sleep(min(2**attempt, 8))
-            except urllib.error.URLError as exc:
-                last_error = ModelError(f"Connection error: {exc.reason}")
+                    raise ModelError(f"Provider HTTP {exc.code}") from None
+            except (urllib.error.URLError, TimeoutError):
                 if attempt >= self.max_retries:
-                    raise last_error from exc
-                time.sleep(min(2**attempt, 8))
-        raise last_error or ModelError("Unknown model error")
+                    raise ModelError("Provider connection failed or timed out") from None
+            time.sleep(min(2**attempt, 8))
+        raise ModelError("Provider retries exhausted")
 
     def chat(
         self,

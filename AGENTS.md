@@ -94,6 +94,8 @@ Never echo, log, commit, or put a key in a report or screenshot.
   sample size, date, model alias, defense, and limitations alongside any ASR.
 - **Any change:** run the relevant tests and report what was verified. Do not
   weaken tests or scoring conditions merely to make a change pass.
+- **Versioning:** see [docs/versioning.md](docs/versioning.md) for framework,
+  input and rule versions, baseline fingerprints and comparison checks.
 
 ## Current phase
 

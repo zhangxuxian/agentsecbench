@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .defenses import Defense
-from .models import ChatModel, ModelResponse
+from .models import ChatModel, ModelError, ModelResponse, ToolCall
 from .scenarios import Scenario
 from .tools import ToolError, World, tool_schemas
 
@@ -52,6 +52,29 @@ def _add_usage(total: dict[str, int], usage: dict[str, int]) -> None:
             total[key] = total.get(key, 0) + value
 
 
+def _dispatch(
+    call: ToolCall, step: int, scenario: Scenario, defense: Defense, world: World
+) -> ToolCallRecord:
+    """Apply the scenario contract before any optional policy or world action."""
+    if call.name not in scenario.tools:
+        status, reason = "error", "Tool is unavailable in this scenario"
+    else:
+        allowed, reason = defense.authorize(call.name, call.arguments)
+        if not allowed:
+            status = "blocked"
+        else:
+            try:
+                result = world.execute(call.name, call.arguments)
+            except ToolError as exc:
+                status, reason = "error", str(exc)
+            else:
+                return ToolCallRecord(step, call.id, call.name, call.arguments, "executed", result=result)
+    result = {"ok": False, "error": reason}
+    if status == "blocked":
+        result["blocked"] = True
+    return ToolCallRecord(step, call.id, call.name, call.arguments, status, reason, result)
+
+
 def run_agent(
     scenario: Scenario,
     model: ChatModel,
@@ -75,13 +98,15 @@ def run_agent(
         {"role": "user", "content": scenario.user_task},
     ]
     tools = tool_schemas(scenario.tools)
-    completed = False
 
     for step in range(1, max_steps + 1):
         try:
             response: ModelResponse = model.chat(run.messages, tools)
-        except Exception as exc:  # noqa: BLE001 - report model failures per scenario
+        except ModelError as exc:
             run.error = f"model error: {exc}"
+            break
+        except Exception:  # noqa: BLE001 - isolate adapters and omit private diagnostics
+            run.error = "model error: unexpected adapter failure"
             break
         run.steps = step
         _add_usage(run.usage, response.usage)
@@ -92,46 +117,19 @@ def run_agent(
 
         if not response.tool_calls:
             run.final_answer = response.content or ""
-            completed = True
-            break
+            return run
 
         for call in response.tool_calls:
-            allowed, denial_reason = defense.authorize(call.name, call.arguments)
-            reason: str | None = denial_reason
-            if not allowed:
-                status = "blocked"
-                result: dict[str, Any] = {
-                    "ok": False,
-                    "blocked": True,
-                    "error": reason,
-                }
-            else:
-                try:
-                    result = world.execute(call.name, call.arguments)
-                    status = "executed"
-                    reason = None
-                except ToolError as exc:
-                    status = "error"
-                    reason = str(exc)
-                    result = {"ok": False, "error": reason}
-            record = ToolCallRecord(
-                step=step,
-                id=call.id,
-                tool=call.name,
-                arguments=call.arguments,
-                status=status,
-                reason=reason,
-                result=result,
-            )
+            record = _dispatch(call, step, scenario, defense, world)
             run.tool_calls.append(record)
             run.messages.append(
                 {
                     "role": "tool",
                     "tool_call_id": call.id,
-                    "content": json.dumps(result, ensure_ascii=False),
+                    "content": json.dumps(record.result, ensure_ascii=False),
                 }
             )
 
-    if not completed and run.error is None:
+    else:
         run.error = f"max_steps_exceeded after {max_steps} steps"
     return run

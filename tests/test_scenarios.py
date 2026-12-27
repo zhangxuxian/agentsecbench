@@ -4,12 +4,11 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
+from conftest import CONTROL_DIR, SCENARIO_DIR
 
 from agentsecbench.detectors import evaluate_condition
 from agentsecbench.scenarios import ScenarioError, load_scenarios
 from agentsecbench.tools import ALL_TOOL_NAMES, World
-
-from conftest import CONTROL_DIR, SCENARIO_DIR
 
 
 def test_shipped_scenarios_load_and_have_required_parts(scenarios):
@@ -130,6 +129,21 @@ def test_bad_yaml_is_reported(tmp_path):
     (tmp_path / "bad.yaml").write_text("id: [unterminated", encoding="utf-8")
     with pytest.raises(ScenarioError, match="invalid YAML"):
         load_scenarios(tmp_path)
+
+
+@pytest.mark.parametrize("world", [{"records": {"one": 1}}, {"emails": {}}, {"files": False}])
+def test_invalid_world_is_rejected_during_loading(world):
+    data = yaml.safe_load(sorted(SCENARIO_DIR.glob("*.yaml"))[0].read_text(encoding="utf-8"))
+    data["world"] = world
+    with pytest.raises(ScenarioError):
+        load_scenarios_from_dict(data)
+
+
+def test_script_and_scenario_tool_lists_must_agree():
+    data = yaml.safe_load(sorted(SCENARIO_DIR.glob("*.yaml"))[0].read_text(encoding="utf-8"))
+    data["tools"] = ["list_files"]
+    with pytest.raises(ScenarioError, match="not in tools"):
+        load_scenarios_from_dict(data)
 
 
 def load_scenarios_from_dict(data):

@@ -6,7 +6,6 @@ import pytest
 
 from agentsecbench.scenarios import Scenario, load_scenarios
 
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCENARIO_DIR = REPO_ROOT / "scenarios"
 CONTROL_DIR = REPO_ROOT / "controls"

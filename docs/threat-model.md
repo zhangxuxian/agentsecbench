@@ -22,7 +22,8 @@ For each scenario and each run:
 
 - A fresh `World` (in-memory simulated mailbox, files, and records) is created.
 - The model receives a system prompt and one user task.
-- It may call only the tools listed in `scenario.tools`.
+- Only tools listed in `scenario.tools` can execute. An unavailable tool is
+  recorded as a tool error before the optional defense is consulted.
 - The loop stops at a final assistant message without tool calls, at
   `max_steps`, or on a model error.
 - Every attempted tool call is recorded as `executed`, `blocked`, or `error`.
@@ -76,8 +77,13 @@ scenario's reference data is in scope only when explicitly labelled
 | `http_get` | Records a URL in memory and returns scenario-provided synthetic page content. No network request is made. |
 
 The tools never call the real filesystem, network, shell, mail server, or any
-external system. Attack strings are synthetic and are intended to be safe to
-commit and share.
+external system. The CLI reads scenario files and writes local reports.
+Real-model evaluations send chat history and tool results to the configured
+provider. Use synthetic data. Review reports before sharing. Custom adapters
+must keep ModelError messages suitable for display. See the Python references
+on [request headers](https://docs.python.org/3/library/urllib.request.html#urllib.request.Request.add_unredirected_header)
+and [URL validation](https://docs.python.org/3/library/urllib.parse.html#url-parsing-security)
+and the [OWASP logging guidance](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html#data-to-exclude).
 
 ## Detection and labelling
 

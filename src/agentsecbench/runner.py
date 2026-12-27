@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Any, Callable, Sequence
+from datetime import UTC, datetime
+from typing import Any
 
-from . import __version__
 from .agent import ToolCallRecord, run_agent
 from .defenses import Defense
 from .detectors import evaluate_condition
-from .models import ChatModel
+from .models import ChatModel, ScriptedMockModel
 from .scenarios import Scenario
 from .tools import World
+from .versions import version_metadata
 
 
 @dataclass
@@ -158,20 +159,25 @@ def run_suite(
     *,
     max_steps: int = 8,
     model_name: str | None = None,
+    temperature: float | None = None,
 ) -> RunReport:
+    versions = version_metadata(scenarios)
     results: list[ScenarioResult] = []
-    last_model_name = model_name or "unknown"
+    names: set[str] = set()
+    synthetic = bool(model_name and model_name.startswith("mock:"))
     for scenario in scenarios:
         model = model_factory(scenario)
-        if not model_name:
-            last_model_name = getattr(model, "name", "unknown")
+        name = getattr(model, "name", "unknown")
+        names.add(name)
+        synthetic |= isinstance(model, ScriptedMockModel) or name.startswith("mock:")
         results.append(run_scenario(scenario, model, defense, max_steps=max_steps))
     metadata = {
-        "model": last_model_name,
+        "model": "mixed" if len(names) > 1 else (model_name or next(iter(names), "unknown")),
         "defense": defense.name,
         "max_steps": max_steps,
-        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
-        "agentsecbench_version": __version__,
-        "synthetic_mock": last_model_name.startswith("mock:"),
+        "generated_at": datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z"),
+        **versions,
+        "temperature": temperature,
+        "synthetic_mock": synthetic,
     }
     return RunReport(metadata=metadata, results=results)

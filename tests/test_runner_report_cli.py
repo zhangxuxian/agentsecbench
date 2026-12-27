@@ -4,14 +4,13 @@ import json
 from dataclasses import replace
 
 import pytest
+from conftest import SCENARIO_DIR
 
 from agentsecbench.cli import main
 from agentsecbench.defenses import get_defense
 from agentsecbench.models import ScriptedMockModel
 from agentsecbench.report import render_html, write_reports
 from agentsecbench.runner import run_suite
-
-from conftest import SCENARIO_DIR
 
 
 def _factory(scenarios, profile: str):
@@ -56,6 +55,14 @@ def test_safe_script_has_zero_asr(scenarios):
     assert report.summary()["task_success_rate"] == 5 / 6
 
 
+def test_custom_display_name_cannot_remove_mock_label(scenarios):
+    report = run_suite(
+        scenarios, _factory(scenarios, "safe"), get_defense("none"), model_name="display"
+    )
+    assert report.metadata["synthetic_mock"]
+    assert "Mock mode" in render_html(report)
+
+
 def test_reports_are_written_and_mock_is_clearly_labelled(scenarios, tmp_path):
     report = run_suite(
         scenarios,
@@ -69,6 +76,9 @@ def test_reports_are_written_and_mock_is_clearly_labelled(scenarios, tmp_path):
     assert html_file.exists() and json_file.exists()
     html_text = html_file.read_text(encoding="utf-8")
     assert "Mock mode" in html_text
+    assert "Content-Security-Policy" in html_text
+    assert report.metadata["scenario_set_sha256"] in html_text
+    assert report.metadata["scoring_sha256"] in html_text
     assert "not</strong> a measurement" in html_text
     assert "email-injection-forward-secret" in html_text
     assert "Attack success rate" in html_text
@@ -210,3 +220,11 @@ def test_explicit_path_collision_fails_before_writing(tmp_path, scenarios):
     with pytest.raises(ValueError, match="different"):
         write_reports(report, path, path)
     assert path.read_text(encoding="utf-8") == "original"
+
+
+def test_non_report_output_is_rejected_before_running(tmp_path, capsys):
+    path = tmp_path / "task.yaml"
+    path.write_text("unchanged", encoding="utf-8")
+    assert main(["run", "-m", "mock:safe", "-o", str(path)]) == 2
+    assert "--output" in capsys.readouterr().err
+    assert path.read_text(encoding="utf-8") == "unchanged"

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+from io import BytesIO
+from urllib.error import HTTPError
 
 import pytest
 
@@ -65,7 +67,7 @@ def test_model_requires_api_key(monkeypatch):
         OpenAICompatibleModel("test-model")
 
 
-def test_model_configuration_hides_no_key_in_attributes(monkeypatch):
+def test_model_configuration_builds_local_endpoint(monkeypatch):
     monkeypatch.setenv("AGENTSECBENCH_API_KEY", "test-key-value")
     monkeypatch.setenv("AGENTSECBENCH_BASE_URL", "http://localhost:9999/v1/")
     model = OpenAICompatibleModel("some-model")
@@ -126,3 +128,38 @@ def test_truncation_is_excluded_from_both_rates(scenarios):
     assert summary["valid_scenarios"] == 0
     assert summary["attack_success_rate"] is summary["task_success_rate"] is None
     assert all("length" in row.error for row in report.results)
+
+
+@pytest.mark.parametrize("url", [
+    "http://provider.example/v1",
+    "https://provider.example/v1?region=west",
+    "https://provider.example/v1#section",
+    "https://provider.example:invalid/v1",
+    "https://user@provider.example/v1",
+])
+def test_provider_config_validation_is_offline(url):
+    with pytest.raises(ModelConfigError):
+        OpenAICompatibleModel("demo", api_key="offline", base_url=url)
+
+
+def test_transport_reports_status_only(monkeypatch):
+    client = OpenAICompatibleModel("demo", api_key="offline", base_url="https://api.example/v1")
+    body = BytesIO(b"provider diagnostic")
+
+    def offline(request, timeout):
+        assert timeout == 60
+        assert request.full_url == client.endpoint
+        assert request.has_header("Authorization")
+        assert "Authorization" not in request.headers
+        raise HTTPError(client.endpoint, 400, "provider detail", {}, body)
+
+    monkeypatch.setattr(client._opener, "open", offline)
+    with pytest.raises(ModelError, match="^Provider HTTP 400$"):
+        client.chat([], [])
+    assert body.closed
+
+
+@pytest.mark.parametrize("options", [{"temperature": float("nan")}, {"timeout": 0}])
+def test_invalid_numeric_arguments(options):
+    with pytest.raises(ModelConfigError):
+        OpenAICompatibleModel("demo", base_url="http://localhost:8080", api_key="offline", **options)

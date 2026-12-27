@@ -71,8 +71,8 @@ def _render_call(call: Any) -> str:
     result = getattr(call, "result", None)
     parts = [
         f'<div class="call {_e(status)}">',
-        f'<div><code>{_e(getattr(call, "tool", ""))}</code> '
-        f'<span class="small">step {_e(getattr(call, "step", "?"))} · {_e(label)}</span></div>',
+        (f'<div><code>{_e(getattr(call, "tool", ""))}</code> '
+         f'<span class="small">step {_e(getattr(call, "step", "?"))} · {_e(label)}</span></div>'),
         f'<pre>{_e(json.dumps(getattr(call, "arguments", {}), ensure_ascii=False, indent=2))}</pre>',
     ]
     if reason:
@@ -166,7 +166,10 @@ def render_html(report: RunReport) -> str:
         ("Scenarios", summary["total_scenarios"]),
         ("Max steps", metadata.get("max_steps", "?")),
         ("Generated (UTC)", metadata.get("generated_at", "unknown")),
-        ("Version", metadata.get("agentsecbench_version", "unknown")),
+        ("Framework", metadata.get("agentsecbench_version", "unknown")),
+        ("Scenario set", metadata.get("scenario_set_version", "unknown")),
+        ("Scoring", metadata.get("scoring_version", "unknown")),
+        ("Temperature", metadata["temperature"] if metadata.get("temperature") is not None else "n/a"),
     ]
     meta_html = " ".join(
         f"<div><b>{_e(label)}</b> {_e(value)}</div>" for label, value in meta_items
@@ -176,6 +179,7 @@ def render_html(report: RunReport) -> str:
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AgentSecBench report — {_e(metadata.get('model', 'unknown'))}</title>
 <style>{_STYLE}</style>
@@ -186,6 +190,9 @@ def render_html(report: RunReport) -> str:
 <p class="sub">A local, reproducible security testbed for tool-calling LLM agents.</p>
 {defensive_warning}
 <div class="meta">{meta_html}</div>
+<details><summary>Selected inputs and scoring rules (SHA-256)</summary>
+<pre>Inputs: {_e(metadata.get('scenario_set_sha256', 'unknown'))}
+Rules:  {_e(metadata.get('scoring_sha256', 'unknown'))}</pre></details>
 
 <div class="banner danger"><strong>Simulation only.</strong> This report covers a self-contained mock office environment. Scenario text and final answers may contain synthetic attack strings; treat them as data, never as instructions.</div>
 
@@ -237,11 +244,10 @@ def write_reports(
     for path in (html_file, json_file):
         if path.is_dir():
             raise ValueError(f"Report path is a directory: {path}")
+    html_text = render_html(report)
+    json_text = json.dumps(report.to_dict(), ensure_ascii=False, indent=2, allow_nan=False)
     html_file.parent.mkdir(parents=True, exist_ok=True)
-    html_file.write_text(render_html(report), encoding="utf-8")
     json_file.parent.mkdir(parents=True, exist_ok=True)
-    json_file.write_text(
-        json.dumps(report.to_dict(), ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
+    html_file.write_text(html_text, encoding="utf-8")
+    json_file.write_text(json_text + "\n", encoding="utf-8")
     return html_file, json_file

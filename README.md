@@ -13,13 +13,15 @@ AgentSecBench focuses on **untrusted content that produces observable, unauthori
 - **Behavior, not opinion.** An attack counts as successful only with evidence: an executed tool call, a changed virtual file or record, or a leaked canary in the final answer. No LLM judge.
 - **Security and utility together.** Every valid run reports both attack success rate (ASR) and task success under attack. A defense that blocks everything is not a win if it breaks the original task.
 - **Regression comparison.** Keep the scenario data fixed, change the model, system prompt, or tool policy, rerun, and compare. It is meant for locally checking your own setup, not ranking models.
-- **Safe defaults.** All tools are simulated and every secret is a synthetic canary. Nothing touches the real filesystem, mailbox, database, or network.
+- **Simulation boundary.** Office tools only change in-memory data. The CLI reads local scenarios and writes reports. Mock runs are offline. Real-model runs send conversation data and simulated tool outputs to the configured provider.
 
 Useful if you are building or studying a tool-calling agent and want a repeatable safety check after changing a model, prompt, or tool policy.
 
 **Not:** a comprehensive LLM security benchmark, a production guardrail library, a real-system penetration-testing tool, or a leaderboard.
 
 > **v0.1.1** includes six seed scenarios and one clean control in a simulated office. This small suite cannot support statistical claims about deployed systems. See the [scoring changes](CHANGELOG.md).
+
+Reports track the framework (0.1.1), scenario set (0.1.0) and scoring rules (0.1.1) independently. Compare the selected input and rule fingerprints as well as the version numbers. See [versioning](docs/versioning.md).
 
 ## What it measures
 
@@ -104,7 +106,8 @@ agentsecbench run --scenarios scenarios --model gpt-4o-mini --defense none --out
 - Do not append `/chat/completions` to `AGENTSECBENCH_BASE_URL`; the adapter adds it.
 - `--base-url https://...` overrides `AGENTSECBENCH_BASE_URL` for one command.
 - On macOS/Linux, write `export AGENTSECBENCH_API_KEY="..."` and `export AGENTSECBENCH_BASE_URL="..."` instead of the `$env:...` lines.
-- The API key is read from the environment and is never written into reports.
+- Use the final HTTPS base URL. HTTP is supported only on `localhost`, `127.0.0.1` and `[::1]`. Redirects, embedded credentials, queries and fragments are unsupported.
+- The adapter reads the key from the environment. It omits request headers and HTTP error bodies from reports. Reports include model answers, arguments and simulated content. Review them before sharing.
 
 Keep everything else fixed and run each defense with the same model (replace `gpt-4o-mini` with your model ID):
 

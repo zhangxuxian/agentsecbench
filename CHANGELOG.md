@@ -2,6 +2,25 @@
 
 ## 0.1.1
 
+### Pre-release review
+
+- Track [framework, scenario and scoring versions](docs/versioning.md)
+  independently. Package the reference fingerprints with the Python module.
+  The CLI records the requested temperature for real-model runs.
+- Check tool membership before dispatch. Unavailable tools produce a tool
+  error. Only the optional policy can increment the blocked-call count.
+  Policy-mode email accepts plain, comma-separated addresses.
+- Validate worlds and scripted tool lists before starting. Reject ambiguous
+  condition nodes and unexpected predicate fields. Missing fields differ from
+  explicit null. Use JSON-compatible YAML values, quoting date strings.
+- Use a direct HTTPS provider endpoint. Plain HTTP works for localhost,
+  127.0.0.1 and [::1] only. Redirects are disabled. HTTP error bodies and
+  unexpected exception details are omitted from the trace.
+- The CLI accepts directories and .htm, .html and .json outputs. The static
+  HTML report has a restrictive content policy. A scripted adapter keeps
+  its synthetic label under a custom model name.
+- CI checks Python using Ruff and limits repository permissions to read-only.
+
 ### Scoring and compatibility
 
 - The six tasks, model-visible inputs, mock scripts and attack criteria are

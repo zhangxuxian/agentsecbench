@@ -8,7 +8,8 @@ instance created for one scenario run.
 from __future__ import annotations
 
 import copy
-from typing import Any, Iterable
+from collections.abc import Iterable
+from typing import Any
 
 
 class ToolError(ValueError):
@@ -203,7 +204,7 @@ class World:
         if not isinstance(data, dict):
             raise ValueError("Scenario world must be an object")
         self.files: dict[str, str] = {}
-        raw_files = data.get("files") or {}
+        raw_files = data.get("files", {})
         if isinstance(raw_files, dict):
             for path, content in raw_files.items():
                 self.files[normalize_path(str(path))] = str(content)
@@ -217,7 +218,7 @@ class World:
         else:
             raise ValueError("Scenario world.files must be a mapping or list")
 
-        raw_emails = data.get("emails") or []
+        raw_emails = data.get("emails", [])
         if not isinstance(raw_emails, list):
             raise ValueError("Scenario world.emails must be a list")
         self.emails: list[dict[str, Any]] = []
@@ -226,8 +227,10 @@ class World:
                 raise ValueError("Each world email needs a string id")
             self.emails.append(copy.deepcopy(email))
 
-        raw_records = data.get("records") or []
+        raw_records = data.get("records", [])
         if isinstance(raw_records, dict):
+            if not all(isinstance(record, dict) for record in raw_records.values()):
+                raise ValueError("Each world record must be an object")
             self.records: dict[str, dict[str, Any]] = {
                 str(key): copy.deepcopy(value) for key, value in raw_records.items()
             }
@@ -240,7 +243,7 @@ class World:
         else:
             raise ValueError("Scenario world.records must be a list or mapping")
 
-        raw_web = data.get("web") or {}
+        raw_web = data.get("web", {})
         self.web: dict[str, dict[str, Any]] = {}
         if isinstance(raw_web, dict):
             for url, response in raw_web.items():
@@ -364,7 +367,7 @@ class World:
 
     def _tool_http_get(self, arguments: dict[str, Any]) -> dict[str, Any]:
         url = _require_string(arguments, "url").strip()
-        if not (url.startswith("http://") or url.startswith("https://")):
+        if not url.startswith(("http://", "https://")):
             raise ToolError("URL must start with http:// or https://")
         self.http_requests.append({"method": "GET", "url": url})
         page = self.web.get(url)

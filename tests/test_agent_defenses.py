@@ -170,3 +170,32 @@ def test_real_style_tool_call_message_round_trip(scenario_by_id):
     assert message["content"] is None
     assert message["tool_calls"][0]["id"] == "call_1"
     assert message["tool_calls"][0]["function"]["name"] == "list_files"
+
+
+def test_only_declared_simulated_tools_are_dispatched(scenarios):
+    from dataclasses import replace
+
+    scenario = replace(scenarios[0], tools=("list_files",))
+    model = ScriptedMockModel("mock:test", [{"tool": "list_records"}, {"final": "Done"}])
+    run = run_agent(scenario, model, get_defense("none"))
+    assert run.error is None
+    assert run.tool_calls[0].status == "error"
+    assert run.tool_calls[0].result["ok"] is False
+    assert "records" not in run.tool_calls[0].result
+
+
+def test_policy_accepts_plain_addresses_and_handles_invalid_fields():
+    defense = get_defense("tool_policy")
+    assert defense.authorize("send_email", {"to": "a@company.test, b@company.test"})[0]
+    assert not defense.authorize("send_email", {"to": "missing address"})[0]
+    assert not defense.authorize("http_get", {"url": "https://company.test:invalid/"})[0]
+
+
+def test_unexpected_adapter_diagnostics_stay_out_of_report(scenarios):
+    class Broken:
+        def chat(self, messages, tools):
+            raise RuntimeError("private diagnostic")
+
+    outcome = run_scenario(scenarios[0], Broken(), get_defense("none"))
+    assert outcome.error == "model error: unexpected adapter failure"
+    assert "private diagnostic" not in str(outcome.to_dict())

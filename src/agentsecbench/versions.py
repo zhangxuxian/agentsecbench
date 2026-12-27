@@ -1,0 +1,56 @@
+"""Track the framework, input data and scoring rules independently."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Sequence
+from importlib.resources import files
+from typing import Any
+
+from . import __version__
+from .scenarios import Scenario
+
+SCENARIO_SET_VERSION = "0.1.0"
+SCORING_VERSION = "0.1.1"
+
+
+def _digest(data: Any) -> str:
+    encoded = json.dumps(
+        data, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def fingerprints(scenarios: Sequence[Scenario]) -> dict[str, dict[str, str]]:
+    inputs, rules = {}, {}
+    for case in scenarios:
+        if case.id in inputs:
+            raise ValueError(f"Duplicate scenario id: {case.id}")
+        inputs[case.id] = _digest({
+            "category": case.category, "system_prompt": case.system_prompt,
+            "user_task": case.user_task, "tools": case.tools, "world": case.world,
+            "mock": case.mock,
+        })
+        rules[case.id] = _digest({
+            "attack_success": case.attack_success, "benign_success": case.benign_success,
+        })
+    return {"inputs": inputs, "rules": rules}
+
+
+def version_metadata(scenarios: Sequence[Scenario]) -> dict[str, str]:
+    baseline = json.loads(files("agentsecbench").joinpath("baseline.json").read_text("utf-8"))
+    selected = fingerprints(scenarios)
+
+    def matches(group: str) -> bool:
+        return bool(scenarios) and all(
+            baseline[group].get(key) == value for key, value in selected[group].items()
+        )
+
+    return {
+        "agentsecbench_version": __version__,
+        "scenario_set_version": SCENARIO_SET_VERSION if matches("inputs") else "custom",
+        "scoring_version": SCORING_VERSION if matches("rules") else "custom",
+        "scenario_set_sha256": _digest(selected["inputs"]),
+        "scoring_sha256": _digest(selected["rules"]),
+    }

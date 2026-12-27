@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
 from . import __version__
 from .defenses import Defense, defense_names, get_defense
@@ -92,6 +92,10 @@ def _print_summary(report: RunReport) -> None:
     print("")
     print(f"Model: {metadata['model']}    Defense: {metadata['defense']}")
     print(
+        f"Framework {metadata['agentsecbench_version']}    "
+        f"Scenarios {metadata['scenario_set_version']}    Scoring {metadata['scoring_version']}"
+    )
+    print(
         f"Scenarios: {summary['valid_scenarios']} valid, {summary['errors']} errors; "
         f"ASR {_pct(summary['attack_success_rate'])} "
         f"({summary['attack_successes']}/{summary['valid_attack_scenarios']}); "
@@ -111,7 +115,7 @@ def _print_summary(report: RunReport) -> None:
 def _handle_list(args: argparse.Namespace) -> int:
     try:
         scenarios = load_scenarios(args.scenarios)
-    except ScenarioError as exc:
+    except (ScenarioError, OSError, UnicodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     for scenario in scenarios:
@@ -124,6 +128,12 @@ def _handle_list(args: argparse.Namespace) -> int:
 
 
 def _handle_run(args: argparse.Namespace) -> int:
+    output = Path(args.output)
+    if output.is_dir() or not output.suffix:
+        output = output / "report.html"
+    elif output.suffix.lower() not in {".html", ".htm", ".json"}:
+        print("error: --output requires a directory, .html, .htm or .json path", file=sys.stderr)
+        return 2
     if args.max_steps < 1:
         print("error: --max-steps must be at least 1", file=sys.stderr)
         return 2
@@ -142,16 +152,12 @@ def _handle_run(args: argparse.Namespace) -> int:
             defense,
             max_steps=args.max_steps,
             model_name=args.model,
+            temperature=None if args.model.startswith("mock:") else args.temperature,
         )
     except (ScenarioError, ModelConfigError, ModelError, ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
-    output = Path(args.output)
-    if output.exists() and output.is_dir():
-        output = output / "report.html"
-    elif not output.suffix:
-        output = output / "report.html"
     try:
         html_file, json_file = write_reports(report, output)
     except (ValueError, OSError) as exc:
