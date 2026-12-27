@@ -194,10 +194,8 @@ def parse_completion(
         if isinstance(raw_arguments, str):
             try:
                 arguments = json.loads(raw_arguments)
-            except json.JSONDecodeError as exc:
-                raise ModelError(
-                    "Tool call arguments are not valid JSON"
-                ) from exc
+            except (ValueError, RecursionError):
+                raise ModelError("Tool call arguments are not valid JSON") from None
         else:
             arguments = raw_arguments
         if not isinstance(arguments, dict):
@@ -217,6 +215,13 @@ def parse_completion(
             if isinstance(value, int) and not isinstance(value, bool):
                 usage[str(key)] = value
 
+    # Python's decoder accepts non-finite numbers and unpaired surrogates.
+    # Reject them before dispatch so one bad response cannot spoil a suite report.
+    try:
+        fields = [content, usage, [(call.id, call.name, call.arguments) for call in tool_calls]]
+        json.dumps(fields, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    except (TypeError, ValueError, RecursionError):
+        raise ModelError("API response cannot be represented as UTF-8 JSON") from None
     return ModelResponse(content=content, tool_calls=tool_calls, usage=usage)
 
 

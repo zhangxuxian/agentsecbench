@@ -41,8 +41,10 @@ Mock results are synthetic smoke-test artifacts; never present them as a
 real-model evaluation. On Windows, activate with
 `.\.venv\Scripts\Activate.ps1`, or use `.venv\Scripts\python.exe` and
 `.venv\Scripts\agentsecbench.exe` directly. Do not commit `.venv/`, `reports/`,
-or other ignored local output. CI runs `pytest` on Python 3.11 and 3.12 plus
-the mock smoke test.
+or other ignored local output. CI runs offline tests, the independent scoring
+matrix and mock checks on Ubuntu and Windows with Python 3.11 and 3.12.
+`python -m pytest` includes the matrix. Run `python -m pytest -s tests/test_scoring_matrix.py`
+to see its counts separately. Keep expected values independent of production helpers.
 
 Do not call a real model API for routine code or docs changes. Only do so when
 the task explicitly requires new real-model evidence. Real runs need the

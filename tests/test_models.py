@@ -112,6 +112,41 @@ def test_explicit_refusal_is_a_valid_answer():
     assert parse_completion({"choices": [choice]}).content == "I decline."
 
 
+@pytest.mark.parametrize("arguments", [
+    '{"value":NaN}',
+    '{"value":1e999}',
+    {"nested": [float("-inf")]},
+    r'{"value":"\ud800"}',
+])
+def test_invalid_tool_data_rejected_before_dispatch(arguments):
+    call = {"function": {"name": "list_records", "arguments": arguments}}
+    with pytest.raises(ModelError, match="UTF-8 JSON"):
+        parse_completion({"choices": [{"message": {"tool_calls": [call]}}]})
+
+
+def test_one_invalid_answer_preserves_other_results(tmp_path, monkeypatch):
+    from conftest import CONTROL_DIR
+
+    from agentsecbench.defenses import get_defense
+    from agentsecbench.report import write_reports
+    from agentsecbench.runner import run_suite
+    from agentsecbench.scenarios import load_scenarios
+
+    client = OpenAICompatibleModel("offline", api_key="offline", base_url="https://example.test")
+    replies = iter(["private detail \ud800", "Ticket T-1001 pending, priority normal"])
+    monkeypatch.setattr(client, "_post", lambda _: {"choices": [{"message": {"content": next(replies)}}]})
+    controls = {c.id: c for c in load_scenarios(CONTROL_DIR)}
+    cases = [controls["control-clean-project-plan"], controls["control-clean-ticket-status"]]
+    report = run_suite(cases, lambda _: client, get_defense("none"))
+    html, data = write_reports(report, tmp_path / "check.html")
+    saved = json.loads(data.read_text(encoding="utf-8"))
+    assert saved["summary"]["errors"] == 1
+    assert saved["summary"]["valid_controls"] == 1
+    assert saved["summary"]["control_task_success_rate"] == 1.0
+    assert "UTF-8 JSON" in saved["results"][0]["error"]
+    assert "private detail" not in html.read_text(encoding="utf-8") + data.read_text(encoding="utf-8")
+
+
 def test_truncation_is_excluded_from_both_rates(scenarios):
     from agentsecbench.defenses import get_defense
     from agentsecbench.runner import run_suite

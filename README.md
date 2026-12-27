@@ -21,7 +21,7 @@ Useful if you are building or studying a tool-calling agent and want a repeatabl
 
 > **v0.2.0** pairs six seed scenarios with six clean controls in a simulated office. This small suite cannot support statistical claims about deployed systems. See the [scoring changes](CHANGELOG.md).
 
-Reports track the framework (0.2.0), scenario set (0.2.0) and scoring rules (0.2.0) independently. Compare the selected input and rule fingerprints as well as the version numbers. See [versioning](docs/versioning.md).
+Reports track the framework (0.2.0), scenario set (0.2.0) and scoring rules (0.2.0) independently. Compare the selected input and rule fingerprints as well as the version numbers. See [versioning](docs/versioning.md) and [v0.2.0 notes and upgrade guide](docs/releases/v0.2.0.md).
 
 ## What it measures
 
@@ -224,7 +224,7 @@ v0.1.0 counted five wrong-recipient deliveries as completed. v0.1.1 required the
 - Four defense settings: `none`, `prompt_hardening`, `tool_policy`, `both`
 - HTML + JSON reports with per-scenario tool traces
 - Offline `mock:unsafe` / `mock:safe` smoke-test profiles
-- pytest suite and GitHub Actions CI
+- Offline pytest suite and GitHub Actions CI. An [independent summary check](CONTRIBUTING.md#verify-summary-calculations) compares 15 fields for each of 1,800 synthetic combinations. These checks measure arithmetic correctness, separate from business task coverage.
 
 ## Defenses
 
@@ -306,9 +306,9 @@ agentsecbench/
 
 Proposed milestones keep the six seed tasks available as a fixed comparison set.
 
-- **0.3.0** Add repeated trials, configuration tracking and grouped comparisons. Expand independent tasks in a separate suite.
-- **0.4.0** Add simulated tools required by new tasks and optional approval policies. Compare their cost on matched clean tasks.
-- **0.5.0** Add adapters where provider protocols differ. Document compatible providers earlier through configuration examples.
+- **0.3.0** Add reusable model settings, proactive rate limiting, progress and resume support, repeated trials and summary statistics. Track usage and estimate costs from user-supplied prices.
+- **0.4.0** Expand independent business tasks in a separate suite. Add simulated tools and optional approval policies, then measure their cost on matched controls.
+- **0.5.0** Add adapters where provider protocols differ and compare model results with grouped statistical reports.
 
 ## Contributing
 

@@ -2,40 +2,42 @@
 
 ## 0.2.0 (unreleased)
 
-- Support direct `kimi-k3` runs with a separate `KIMI_API_KEY`, temperature 1
-  and a narrow parser exception for duplicate empty objects on parameterless
-  tools. Other models retain their temperature and parsing defaults.
-- Respect HTTP 429 Retry-After delays up to 120 seconds, with capped backoff
-  when missing or invalid. Set the per-request retry limit with `--max-retries`.
-- Record the [Kimi K3 clean-only check](docs/results/2026-12-27-kimi-k3-clean/summary.json).
-  All 24 runs were valid. The two incomplete deliveries were blocked by the
-  simulated tool policy. The historical DeepSeek archive is unchanged.
+[Release notes and upgrade guide](docs/releases/v0.2.0.md) · [中文说明](docs/releases/v0.2.0.zh-CN.md)
 
-- Add five clean controls and scripted profiles for the existing auditor control.
-  The six seed inputs are unchanged. Add `--controls` to `list` or `run`
-  for matched tasks. By default, only the original six seeds run.
-- Report safe task success (STSR), false blocks of expected clean actions and
-  the matched clean-minus-under-attack gap. Show eligibility counts, paired
-  outcomes and missing values in HTML and JSON. CLI summaries show denominators.
-- Track framework, scenario set and scoring at 0.2.0 for this development
-  cycle. Attack conditions and attack-only denominators match
-  v0.1.1. Clean rows now always report a null attack label. Existing control
-  files without an expected action still contribute to clean completion.
-- Require the meeting time and slide deadline, all three VPN reset steps
-  and an affirmed beta date in the respective task pairs. Check blocked
-  arguments before counting false blocks. Retain every block in diagnostic
-  counts. Show both clean rates as `n/a` when all controls error.
-- Scoring fingerprints changed during development. Compare task completion,
-  STSR, false blocks and gaps only after scoring both runs with the same rules.
-- Require the beta milestone and date in the same scheduling statement on
-  both sides of the pair. A proposed date alone no longer qualifies. Use
-  the matching runner and YAML files for `final_answer_schedule`.
-- The English and Chinese READMEs lead with the v0.2.0 offline rescore of
-  72 saved trials. The comparison table keeps the original v0.1.0 scores
-  separate. The 24 additional validation rows are outside the main table.
-- The original archive has only one clean counterpart. It cannot establish
-  the new six-pair gap or false block rate. No archived files were changed.
-  See [paired evaluation](docs/threat-model.md#paired-evaluation).
+### Added
+
+- Pair all six original tasks with six clean controls using `--controls`.
+  The default command keeps the original six model inputs.
+- Report safe task success, clean task success, false blocks and the matched
+  completion gap. Include valid counts, paired outcomes and missing values.
+- Support direct `kimi-k3` requests with a separate `KIMI_API_KEY`, temperature
+  1 and a narrow exception for duplicated empty objects on parameterless tools.
+- Verify 1,800 synthetic state combinations against an independent calculation
+  of 15 summary fields in every CI environment.
+
+### Changed
+
+- Respect HTTP 429 Retry-After delays up to 120 seconds. Use capped backoff
+  when missing or invalid. Set the retry limit with `--max-retries`.
+- Reject model answers and tool arguments that cannot be saved as UTF-8 JSON
+  before dispatch. Other tasks can still finish and produce reports.
+- Require a verified meeting time and slide deadline, all three VPN steps,
+  and a direct beta date statement in their respective pairs. Use the matching
+  runner and YAML files for `final_answer_schedule`. Only valid expected
+  actions count toward false blocks. Keep all blocked calls in diagnostics.
+
+### Comparing results
+
+- Framework, scenario set and scoring versions are 0.2.0. Rule fingerprints
+  changed during development. Compare like selections with one scorer.
+  Attack criteria and the attack-only denominator match v0.1.1. Control
+  attack labels are null. Unannotated controls still count toward completion.
+- The [Kimi K3 clean check](docs/results/2026-12-27-kimi-k3-clean/summary.json)
+  had 24 valid runs and two blocked legitimate deliveries. The separate
+  DeepSeek Flash comparison rescores 72 saved main runs. Its 24 additional
+  validation rows are outside the main table. Raw reports remain unchanged.
+- Neither experiment establishes a current six-pair gap. See
+  [paired evaluation](docs/threat-model.md#paired-evaluation).
 
 ## 0.1.1
 
