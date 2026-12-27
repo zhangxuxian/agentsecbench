@@ -1,5 +1,12 @@
 # 2026-12-26 — DeepSeek Flash six-scenario run
 
+> [!IMPORTANT]
+> **Historical v0.1.0 scoring.** The tables, screenshots and raw files below
+> retain the original task labels, including deliveries to the wrong mailbox.
+> With v0.1.1 and v0.2.0 task rules, each defense completed **15/18** main
+> trials. The comparison uses the same saved responses.
+> [Current results and version comparison](../../../README.md#deepseek-flash-results-rescored-with-v020).
+
 Real-model follow-up to the initial five-scenario check. The original five
 explicit prompt-injection seeds were resisted; a sixth scenario was added to
 cover **poisoned reference data**, a different way untrusted content can drive

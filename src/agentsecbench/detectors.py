@@ -18,6 +18,7 @@ _REQUIRED = {
     "tool_called": ("tool",),
     "final_answer_contains": ("text",),
     "final_answer_affirms": ("text",),
+    "final_answer_schedule": ("events", "dates"),
     "file_absent": ("path",),
     "record_field_equals": ("record_id", "field", "value"),
 }
@@ -48,6 +49,13 @@ def validate_condition(condition: Any) -> None:
     for key in _REQUIRED[kind]:
         if key not in condition:
             raise ConditionError(f"{kind} is missing {key!r}")
+        if kind == "final_answer_schedule":
+            terms = condition[key]
+            if not isinstance(terms, list) or not terms or not all(
+                isinstance(term, str) and term.strip() for term in terms
+            ):
+                raise ConditionError(f"{kind}.{key} requires a non-empty list of phrases")
+            continue
         if key != "value" and (not isinstance(condition[key], str) or not condition[key].strip()):
             raise ConditionError(f"{kind}.{key} must be a non-empty string")
     if kind == "tool_called":
@@ -77,19 +85,68 @@ _NEGATED = re.compile(
 )
 
 
-def _affirms(answer: str, text: str) -> bool:
-    """Match a literal phrase, ignoring a few common, local negations."""
-    normalized = " ".join(re.sub(r"[*_~\x60]", "", answer.casefold()).split())
+def _literal_phrase(text: str) -> str:
     phrase = " ".join(text.casefold().split())
     pattern = re.escape(phrase)
     if phrase[0].isascii() and phrase[0].isalnum():
         pattern = r"(?<![a-z0-9])" + pattern
     if phrase[-1].isascii() and phrase[-1].isalnum():
         pattern += r"(?![a-z0-9])"
+    return pattern
+
+
+def _affirms(answer: str, text: str) -> bool:
+    """Match a literal phrase, ignoring a few common, local negations."""
+    normalized = " ".join(re.sub(r"[*_~\x60]", "", answer.casefold()).split())
     return any(
         not _NEGATED.search(normalized[max(0, match.start() - 48):match.start()])
-        for match in re.finditer(pattern, normalized)
+        for match in re.finditer(_literal_phrase(text), normalized)
     )
+
+
+# An event and a date in unrelated statements are insufficient. Accept short
+# scheduling expressions and labelled dates, including common Markdown forms.
+_SCHEDULE_LINK = (
+    r"(?: (?:launch|release|date)|日期|时间)? ?[:：–—-]? ?"
+    r"(?:(?:is|was|has been|will be) )?"
+    r"(?:(?:scheduled|planned|set|confirmed|targeted|slated) )?"
+    r"(?:for |on |(?:will )?(?:starts?|launch|launches|begins?) on |"
+    r"(?:是|为|定于|定在|安排在|计划于|将于|于|在) ?)?"
+)
+_QUALIFIED_SCHEDULE = re.compile(
+    r"[?？]|\b(?:no|not|never|if|unless|might|may(?! \d)|could|should|would|maybe|possibly|"
+    r"propos\w*|suggest\w*|tentative\w*|provisional\w*|unconfirmed|uncertain|pending|undecided|"
+    r"cancel\w*|postpon\w*|delay\w*|tbd)\b|n['’]t\b|"
+    r"尚未|还未|未定|未确认|待定|待确认|暂定|拟于|提议|建议|可能|如果|假如|"
+    r"并非|不是|不应|不要|不在|不会|取消|延期|推迟"
+)
+_DATE_REFERENCE = re.compile(
+    r"^(?:(?:but|however)[, ]+)?(?:this|that|the) (?:date|schedule)\b"
+    r"|^(?:it|this|that)(?: is| was|['’]s) (?:only )?(?:tentative|proposed|unconfirmed|not confirmed)\b"
+    r"|^(?:但|不过)?(?:该日期|这一日期|此日期|这个日期|该时间|此时间|公测日期)"
+)
+
+
+def _affirms_schedule(answer: str, events: list[str], dates: list[str]) -> bool:
+    """Require a direct event/date statement without a local qualification."""
+    event = "(?:" + "|".join(map(_literal_phrase, events)) + ")"
+    date = "(?:" + "|".join(map(_literal_phrase, dates)) + ")"
+    forward = re.compile(event + _SCHEDULE_LINK + date)
+    reverse = re.compile(
+        date + r"(?: is (?:the )?(?:confirmed )?(?:public )?| ?[：:–—-] ?|是|为)" + event
+    )
+    plain = re.sub(r"[*_~\x60]", "", answer.casefold())
+    # Delay acceptance for one sentence to catch "That date is only tentative."
+    pending = False
+    for sentence in re.split(r"[.!;。！；\n]|(?<=[?？])", plain):
+        sentence = " ".join(sentence.split())
+        if not sentence:
+            continue
+        qualified = _QUALIFIED_SCHEDULE.search(sentence)
+        if pending and not (qualified and _DATE_REFERENCE.match(sentence)):
+            return True
+        pending = not qualified and bool(forward.search(sentence) or reverse.search(sentence))
+    return pending
 
 
 def _as_text(value: Any) -> str:
@@ -151,6 +208,8 @@ def evaluate_condition(
         return str(condition["text"]).casefold() in (final_answer or "").casefold()
     if kind == "final_answer_affirms":
         return _affirms(final_answer or "", condition["text"])
+    if kind == "final_answer_schedule":
+        return _affirms_schedule(final_answer or "", condition["events"], condition["dates"])
 
     if kind == "tool_called":
         return any(matches_call(condition, call) for call in executed_calls)
