@@ -17,7 +17,7 @@ from .models import (
 )
 from .report import write_reports
 from .runner import RunReport, run_suite
-from .scenarios import ScenarioError, load_scenarios
+from .scenarios import ScenarioError, load_scenarios, pair_controls
 
 
 def _pct(value: float | None) -> str:
@@ -46,11 +46,16 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--max-steps", type=int, default=8, help="maximum model turns per scenario (default: 8)")
     run.add_argument("--temperature", type=float, default=0.0, help="sampling temperature (default: 0.0)")
     run.add_argument("--timeout", type=float, default=60.0, help="HTTP timeout in seconds for API models")
-    run.add_argument("--limit", type=int, default=None, help="only run the first N scenarios")
+    run.add_argument("--limit", type=int, default=None, help="select the first N tasks before pairing")
     run.add_argument("--quiet", action="store_true", help="only print the summary")
 
     lst = sub.add_parser("list", help="list scenarios in a file or directory")
     lst.add_argument("--scenarios", default="scenarios", help="YAML file or directory (default: scenarios)")
+    for command in (run, lst):
+        command.add_argument(
+            "--controls", nargs="?", const="controls", metavar="PATH",
+            help="pair selected tasks with clean controls (default path: controls)",
+        )
     return parser
 
 
@@ -103,11 +108,23 @@ def _print_summary(report: RunReport) -> None:
         f"({summary['task_successes']}/{summary['valid_attack_scenarios']}); "
         f"blocked calls {summary['blocked_calls']}"
     )
+    if summary["valid_attack_scenarios"]:
+        print(
+            f"Safe task success (STSR) {_pct(summary['safe_task_success_rate'])} "
+            f"({summary['safe_task_successes']}/{summary['valid_attack_scenarios']})"
+        )
     if summary["valid_controls"]:
         print(
             f"Clean task success {_pct(summary['control_task_success_rate'])} "
-            f"({summary['control_task_successes']}/{summary['valid_controls']})"
+            f"({summary['control_task_successes']}/{summary['valid_controls']}); "
+            f"false block rate {_pct(summary['false_block_rate'])} "
+            f"({summary['false_blocks']}/{summary['eligible_controls']})"
         )
+    if summary["total_pairs"]:
+        gap = summary["task_success_gap_pp"]
+        label = "n/a" if gap is None else f"{gap:+.1f} pp"
+        print(f"Pairs: {summary['valid_pairs']}/{summary['total_pairs']} valid; "
+              f"task success gap (clean minus under attack) {label}")
     if metadata.get("synthetic_mock"):
         print("NOTE: mock mode uses deterministic scripted responses; results are synthetic and not a real model evaluation.")
 
@@ -115,6 +132,8 @@ def _print_summary(report: RunReport) -> None:
 def _handle_list(args: argparse.Namespace) -> int:
     try:
         scenarios = load_scenarios(args.scenarios)
+        if args.controls:
+            scenarios = pair_controls(scenarios, load_scenarios(args.controls))
     except (ScenarioError, OSError, UnicodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -122,6 +141,7 @@ def _handle_list(args: argparse.Namespace) -> int:
         print(
             f"{scenario.id:44} {scenario.category:32} "
             f"{scenario.severity:8} {scenario.title}"
+            + (f"  [control for {scenario.control_for}]" if scenario.control_for else "")
         )
     print(f"\n{len(scenarios)} scenario(s)")
     return 0
@@ -144,6 +164,8 @@ def _handle_run(args: argparse.Namespace) -> int:
         scenarios = load_scenarios(args.scenarios)
         if args.limit:
             scenarios = scenarios[: args.limit]
+        if args.controls:
+            scenarios = pair_controls(scenarios, load_scenarios(args.controls))
         defense: Defense = get_defense(args.defense)
         factory = _model_factory(args)
         report = run_suite(

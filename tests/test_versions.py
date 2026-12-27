@@ -46,3 +46,13 @@ def test_inputs_and_scoring_have_independent_identities(scenarios):
     assert rescored["scoring_version"] == "custom"
     assert rescored["scenario_set_version"] == SCENARIO_SET_VERSION
     assert rescored["scenario_set_sha256"] == original["scenario_set_sha256"]
+
+
+def test_link_and_expected_action_are_scoring_metadata():
+    control = load_scenarios(CONTROL_DIR)[0]
+    initial = version_metadata([control])
+    for edited in (replace(control, control_for="other"), replace(control, expected_action=None)):
+        meta = version_metadata([edited])
+        assert meta["scenario_set_sha256"] == initial["scenario_set_sha256"]
+        assert meta["scoring_sha256"] != initial["scoring_sha256"]
+        assert meta["scoring_version"] == "custom"

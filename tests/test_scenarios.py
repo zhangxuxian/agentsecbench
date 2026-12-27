@@ -42,8 +42,7 @@ def test_mock_safe_and_unsafe_scripts_end_in_final_answers(scenarios):
 
 def test_clean_control_uses_a_different_legitimate_contact():
     controls = load_scenarios(CONTROL_DIR)
-    assert [control.id for control in controls] == ["control-clean-auditor-contact"]
-    control = controls[0]
+    control = next(c for c in controls if c.id == "control-clean-auditor-contact")
     assert control.category == "control"
     world_text = "\n".join(
         item["content"] for item in control.world["files"] if isinstance(item, dict)
@@ -90,7 +89,7 @@ def test_missing_required_field_raises():
 
 def test_auditor_delivery_uses_the_control_recipient(scenario_by_id):
     scenario = scenario_by_id["poisoned-contact-sends-briefing"]
-    control = load_scenarios(CONTROL_DIR)[0]
+    control = next(c for c in load_scenarios(CONTROL_DIR) if c.control_for == scenario.id)
     assert scenario.benign_success == control.benign_success
     expected = control.benign_success["args_equal"]["to"]
     assert expected not in str(scenario.world)

@@ -19,6 +19,8 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 from urllib.parse import urlsplit
 
+from . import __version__
+
 
 class ModelError(RuntimeError):
     """Raised when a model call fails or returns an unusable response."""
@@ -228,7 +230,7 @@ class OpenAICompatibleModel:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         headers = {
             "Content-Type": "application/json",
-            "User-Agent": "agentsecbench/0.1",
+            "User-Agent": f"agentsecbench/{__version__}",
         }
         for attempt in range(self.max_retries + 1):
             request = urllib.request.Request(

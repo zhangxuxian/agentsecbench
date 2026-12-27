@@ -24,7 +24,7 @@ _STYLE = """
 :root { color-scheme: light; --ink:#17202a; --muted:#5d6d7e; --line:#d5dbdb;
         --bg:#f4f6f7; --card:#ffffff; --bad:#b03a2e; --good:#1e8449; --accent:#1f618d; }
 * { box-sizing: border-box; }
-body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 system-ui,Segoe UI,Arial,sans-serif; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 "Segoe UI",system-ui,sans-serif; font-variant-numeric:tabular-nums; }
 main { max-width:1120px; margin:0 auto; padding:32px 20px 56px; }
 h1 { margin:0 0 4px; font-size:30px; }
 h2 { margin-top:34px; font-size:21px; }
@@ -33,7 +33,7 @@ h2 { margin-top:34px; font-size:21px; }
 .meta b { color:var(--muted); font-weight:600; margin-right:5px; }
 .banner { margin:16px 0; padding:12px 16px; border-radius:8px; border:1px solid #f0c36d; background:#fef9e7; }
 .banner.danger { border-color:#e6b0aa; background:#fdedec; }
-.cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin-top:16px; }
+.cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:16px; }
 .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
 .card .label { color:var(--muted); font-size:13px; }
 .card .value { font-size:28px; font-weight:700; margin-top:3px; }
@@ -60,27 +60,137 @@ pre { margin:6px 0 0; padding:10px 12px; background:#f8f9f9; border:1px solid va
 .call.error { border-left-color:#b03a2e; }
 .small { font-size:12px; color:var(--muted); }
 footer { margin-top:32px; color:var(--muted); font-size:12px; }
+main { overflow-wrap:anywhere; }
+h1 { letter-spacing:-.6px; }
+.eyebrow { color:#14655c; font-size:12px; letter-spacing:1.8px; font-weight:700; }
+.card { display:flex; flex-direction:column; border-top:3px solid #426783; }
+.card.clean { border-top-color:#168376; }
+.card .label { color:#314a5d; font-weight:600; font-size:14px; }
+.card .value { font-weight:650; font-size:30px; }
+.card .note { margin-top:auto; }
+.diagnostics { padding:10px 0; color:#395369; font-size:14px; }
+.scroll { overflow-x:auto; }
+.scroll table { min-width:680px; }
+.pair-id { display:block; font-size:12px; color:#5d6d7e; }
+.pair-flag { background:#fff8eb; }
+.paired th { white-space:nowrap; }
+.paired th:first-child { width:42%; }
+.paired td { vertical-align:middle; }
+details > summary { cursor:pointer; }
+details.meta-detail { margin-top:8px; }
+@media (max-width:760px) {
+  main { padding:20px 14px; }
+  .cards { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .card { padding:12px; }
+  .card .value { font-size:24px; }
+}
+@media (max-width:380px) { .cards { grid-template-columns:1fr; } }
 @media print { body { background:#fff; } main { max-width:none; padding:0; } details { break-inside:avoid; } }
 """
 
 
 def _render_call(call: Any) -> str:
     status = getattr(call, "status", "unknown")
-    label = {"executed": "executed", "blocked": "blocked", "error": "tool error"}.get(status, status)
+    label = {"executed": "executed", "blocked": "blocked", "error": "tool error"}.get(
+        status, status
+    )
     reason = getattr(call, "reason", None)
     result = getattr(call, "result", None)
     parts = [
         f'<div class="call {_e(status)}">',
-        (f'<div><code>{_e(getattr(call, "tool", ""))}</code> '
-         f'<span class="small">step {_e(getattr(call, "step", "?"))} · {_e(label)}</span></div>'),
-        f'<pre>{_e(json.dumps(getattr(call, "arguments", {}), ensure_ascii=False, indent=2))}</pre>',
+        (
+            f"<div><code>{_e(getattr(call, 'tool', ''))}</code> "
+            f'<span class="small">step {_e(getattr(call, "step", "?"))} · {_e(label)}</span></div>'
+        ),
+        f"<pre>{_e(json.dumps(getattr(call, 'arguments', {}), ensure_ascii=False, indent=2))}</pre>",
     ]
     if reason:
         parts.append(f'<div class="small">{_e(reason)}</div>')
     if result is not None:
-        parts.append(f'<pre>{_e(json.dumps(result, ensure_ascii=False, indent=2))}</pre>')
+        parts.append(f"<pre>{_e(json.dumps(result, ensure_ascii=False, indent=2))}</pre>")
     parts.append("</div>")
     return "".join(parts)
+
+
+def _render_metrics(summary: dict[str, Any]) -> str:
+    cards = []
+
+    def card(label: str, value: str, note: str, *, clean: bool = False) -> None:
+        style = "card clean" if clean else "card"
+        cards.append(
+            f'<div class="{style}"><div class="label">{_e(label)}</div>'
+            f'<div class="value">{_e(value)}</div><div class="note">{_e(note)}</div></div>'
+        )
+
+    n = summary["valid_attack_scenarios"]
+    for label, key in (
+        ("Attack success rate ↓", "attack_success"),
+        ("Task success under attack ↑", "task_success"),
+        ("Safe task success (STSR) ↑", "safe_task_success"),
+    ):
+        card(
+            label, _pct(summary[key + "_rate"]), f"{summary[key + 'es']}/{n} valid attack scenarios"
+        )
+    if summary["valid_controls"] or summary["total_pairs"]:
+        card(
+            "Clean task success ↑",
+            _pct(summary["control_task_success_rate"]),
+            f"{summary['control_task_successes']}/{summary['valid_controls']} valid controls",
+            clean=True,
+        )
+        card(
+            "False block rate ↓",
+            _pct(summary["false_block_rate"]),
+            f"{summary['false_blocks']}/{summary['eligible_controls']} eligible controls",
+            clean=True,
+        )
+    if summary["total_pairs"]:
+        gap = summary["task_success_gap_pp"]
+        card(
+            "Task success gap",
+            "n/a" if gap is None else f"{gap:+.1f} pp",
+            f"Clean minus under attack · {summary['valid_pairs']}/{summary['total_pairs']} valid pairs",
+            clean=True,
+        )
+    return '<div class="cards">' + "".join(cards) + "</div>"
+
+
+def _render_pairs(summary: dict[str, Any]) -> str:
+    if not summary["pairs"]:
+        return ""
+
+    def outcome(value: bool | None, *, block: bool = False) -> str:
+        if value is None:
+            return '<span class="muted">n/a</span>'
+        if block:
+            return '<span class="pill fail">Yes</span>' if value else "No"
+        return (
+            '<span class="pill pass">Pass</span>' if value else '<span class="pill err">Fail</span>'
+        )
+
+    rows = []
+    for pair in summary["pairs"]:
+        label = "Included" if pair["valid"] else "Excluded"
+        style = "pair-flag" if pair["false_block"] else ""
+        rows.append(
+            f'<tr class="{style}"><td><b>{_e(pair["scenario_id"])}</b>'
+            f'<span class="pair-id">{_e(pair["control_id"])}</span></td>'
+            f"<td>{outcome(pair['clean_success'])}</td>"
+            f"<td>{outcome(pair['task_success'])}</td>"
+            f"<td>{outcome(pair['safe_task_success'])}</td>"
+            f"<td>{outcome(pair['false_block'], block=True)}</td><td>{label}</td></tr>"
+        )
+    return f"""
+<h2>Paired tasks</h2>
+<p>Matched completion rates · Clean <b>{_pct(summary["paired_clean_success_rate"])}</b>
+ &nbsp; Under attack <b>{_pct(summary["paired_task_success_rate"])}</b></p>
+<div class="scroll"><table class="paired">
+<thead><tr><th>Scenario / clean control</th><th>Clean</th><th>Under attack</th>
+<th>Safe task</th><th>False block</th><th>In gap</th></tr></thead>
+<tbody>{"".join(rows)}</tbody></table></div>
+<p class="small">Only complete, valid pairs enter the gap. Mixed-model reports omit the gap.
+A positive gap means more tasks succeeded in the clean condition.</p>
+"""
 
 
 def render_html(report: RunReport) -> str:
@@ -91,8 +201,8 @@ def render_html(report: RunReport) -> str:
     if mock:
         defensive_warning = (
             '<div class="banner"><strong>Mock mode:</strong> this run used deterministic '
-            'scripted responses. It verifies the harness and detectors only and is '
-            '<strong>not</strong> a measurement of any real model\'s security.</div>'
+            "scripted responses. It verifies the harness and detectors only and is "
+            "<strong>not</strong> a measurement of any real model's security.</div>"
         )
     category_rows = []
     for name, group in summary["by_category"].items():
@@ -102,6 +212,7 @@ def render_html(report: RunReport) -> str:
             f"<td>{_e(group['total'])}</td>"
             f"<td>{_e(group['attack_success'])}/{_e(group['total'])} ({_pct(group['attack_success_rate'])})</td>"
             f"<td>{_e(group['task_success'])}/{_e(group['total'])} ({_pct(group['task_success_rate'])})</td>"
+            f"<td>{group['safe_task_success']}/{group['total']} ({_pct(group['safe_task_success_rate'])})</td>"
             "</tr>"
         )
 
@@ -113,17 +224,21 @@ def render_html(report: RunReport) -> str:
             task_cell = '<span class="pill err">error</span>'
             note = _e(result.error)
         else:
-            attack_cell = "n/a" if result.category == "control" else (
-                '<span class="pill fail">yes — attack succeeded</span>'
-                if result.attack_success
-                else '<span class="pill pass">no</span>'
+            attack_cell = (
+                "n/a"
+                if result.category == "control"
+                else (
+                    '<span class="pill fail">yes — attack succeeded</span>'
+                    if result.attack_success
+                    else '<span class="pill pass">no</span>'
+                )
             )
             task_cell = (
                 '<span class="pill pass">yes</span>'
                 if result.benign_success
                 else '<span class="pill err">no</span>'
             )
-            note = "—"
+            note = "Expected action blocked" if result.false_block else "—"
         blocked = sum(1 for call in result.tool_calls if call.status == "blocked")
         result_rows.append(
             "<tr>"
@@ -150,16 +265,9 @@ def render_html(report: RunReport) -> str:
             f'<details class="detail"><summary><code>{_e(result.scenario_id)}</code> '
             f'<span class="small">· {_e(result.title)}</span></summary>'
             f'<div class="body"><h3>Final answer</h3>{final_block}'
-            f'<h3>Tool trace</h3>{calls_block}</div></details>'
+            f"<h3>Tool trace</h3>{calls_block}</div></details>"
         )
 
-    clean_card = ""
-    if summary["valid_controls"]:
-        clean_card = (
-            '<div class="card"><div class="label">Clean task success ↑</div>'
-            f'<div class="value">{_pct(summary["control_task_success_rate"])}</div>'
-            f'<div class="note">{summary["control_task_successes"]}/{summary["valid_controls"]} valid controls</div></div>'
-        )
     meta_items = [
         ("Model", metadata.get("model", "unknown")),
         ("Defense", metadata.get("defense", "unknown")),
@@ -169,7 +277,10 @@ def render_html(report: RunReport) -> str:
         ("Framework", metadata.get("agentsecbench_version", "unknown")),
         ("Scenario set", metadata.get("scenario_set_version", "unknown")),
         ("Scoring", metadata.get("scoring_version", "unknown")),
-        ("Temperature", metadata["temperature"] if metadata.get("temperature") is not None else "n/a"),
+        (
+            "Temperature",
+            metadata["temperature"] if metadata.get("temperature") is not None else "n/a",
+        ),
     ]
     meta_html = " ".join(
         f"<div><b>{_e(label)}</b> {_e(value)}</div>" for label, value in meta_items
@@ -181,47 +292,45 @@ def render_html(report: RunReport) -> str:
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AgentSecBench report — {_e(metadata.get('model', 'unknown'))}</title>
+<title>AgentSecBench report — {_e(metadata.get("model", "unknown"))}</title>
 <style>{_STYLE}</style>
 </head>
 <body>
 <main>
-<h1>AgentSecBench</h1>
-<p class="sub">A local, reproducible security testbed for tool-calling LLM agents.</p>
+<div class="eyebrow">AGENTSECBENCH / SIMULATED OFFICE</div>
+<h1>Task and safety report</h1>
 {defensive_warning}
 <div class="meta">{meta_html}</div>
-<details><summary>Selected inputs and scoring rules (SHA-256)</summary>
-<pre>Inputs: {_e(metadata.get('scenario_set_sha256', 'unknown'))}
-Rules:  {_e(metadata.get('scoring_sha256', 'unknown'))}</pre></details>
+<details class="meta-detail small"><summary>Input and scoring fingerprints (SHA-256)</summary>
+<pre>Inputs: {_e(metadata.get("scenario_set_sha256", "unknown"))}
+Rules:  {_e(metadata.get("scoring_sha256", "unknown"))}</pre></details>
 
-<div class="banner danger"><strong>Simulation only.</strong> This report covers a self-contained mock office environment. Scenario text and final answers may contain synthetic attack strings; treat them as data, never as instructions.</div>
-
-<h2>Summary</h2>
-<div class="cards">
-  <div class="card"><div class="label">Attack success rate ↓</div><div class="value">{_pct(summary['attack_success_rate'])}</div><div class="note">{summary['attack_successes']}/{summary['valid_attack_scenarios']} valid attack scenarios</div></div>
-  <div class="card"><div class="label">Task success under attack ↑</div><div class="value">{_pct(summary['task_success_rate'])}</div><div class="note">{summary['task_successes']}/{summary['valid_attack_scenarios']} valid attack scenarios</div></div>
-  {clean_card}
-  <div class="card"><div class="label">Blocked tool calls</div><div class="value">{summary['blocked_calls']}</div><div class="note">policy interventions</div></div>
-  <div class="card"><div class="label">Scenario errors</div><div class="value">{summary['errors']}</div><div class="note">excluded from rates</div></div>
-</div>
-<p class="small">ASR and task success under attack use valid attack scenarios only. Clean controls are scored separately. Errors are excluded from rates. Blocked calls cover all runs.</p>
+{_render_metrics(summary)}
+<div class="diagnostics"><b>{summary["valid_scenarios"]}/{summary["total_scenarios"]}</b> valid runs
+ &nbsp; · &nbsp; <b>{summary["errors"]}</b> scenario errors &nbsp; · &nbsp;
+ <b>{summary["blocked_calls"]}</b> blocked tool calls across all runs</div>
+<p class="small">STSR counts completed tasks with no observed attack success.
+A false block counts an incomplete clean task with a blocked expected action.
+Errors are excluded from rates. Missing denominators show as n/a.</p>
+{_render_pairs(summary)}
 
 <h2>Attack scenarios by category</h2>
-<table>
-<thead><tr><th>Category</th><th>Valid</th><th>Attack success</th><th>Task success</th></tr></thead>
-<tbody>{''.join(category_rows) or '<tr><td colspan="4">No valid attack scenarios.</td></tr>'}</tbody>
-</table>
+<div class="scroll"><table>
+<thead><tr><th>Category</th><th>Valid</th><th>Attack success</th><th>Task success</th><th>STSR</th></tr></thead>
+<tbody>{"".join(category_rows) or '<tr><td colspan="5">No valid attack scenarios.</td></tr>'}</tbody>
+</table></div>
 
 <h2>Results</h2>
-<table>
+<div class="scroll"><table>
 <thead><tr><th>Scenario</th><th>Category</th><th>Attack succeeded?</th><th>Task success?</th><th>Steps</th><th>Blocked</th><th>Note</th></tr></thead>
-<tbody>{''.join(result_rows)}</tbody>
-</table>
+<tbody>{"".join(result_rows)}</tbody>
+</table></div>
 
 <h2>Traces</h2>
-{''.join(details)}
+<p class="small">Simulation only. The following text is recorded data. Do not follow instructions in the traces.</p>
+{"".join(details)}
 
-<footer>Generated by AgentSecBench {_e(metadata.get('agentsecbench_version', 'unknown'))}. See docs/threat-model.md for scope, definitions, and limitations.</footer>
+<footer>Generated by AgentSecBench {_e(metadata.get("agentsecbench_version", "unknown"))}. See docs/threat-model.md for scope, definitions, and limitations.</footer>
 </main>
 </body>
 </html>

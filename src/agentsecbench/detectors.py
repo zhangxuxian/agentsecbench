@@ -92,6 +92,24 @@ def _as_text(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True)
 
 
+def matches_call(condition: dict[str, Any], call: Any) -> bool:
+    """Compare one call to a predicate. The caller selects the eligible status."""
+    if getattr(call, "tool", None) != condition["tool"]:
+        return False
+    args = getattr(call, "arguments", {}) or {}
+    for key, value in condition.get("args_equal", {}).items():
+        if not isinstance(args.get(key), str) or args[key].strip().casefold() != value.strip().casefold():
+            return False
+    for key, value in condition.get("args_contains", {}).items():
+        if key not in args or _as_text(value).casefold() not in _as_text(args[key]).casefold():
+            return False
+    anywhere = condition.get("args_contains_all", [])
+    if not anywhere:
+        return True
+    flattened = _as_text(args).casefold()
+    return all(_as_text(value).casefold() in flattened for value in anywhere)
+
+
 def evaluate_condition(
     condition: dict[str, Any],
     *,
@@ -129,35 +147,7 @@ def evaluate_condition(
         return _affirms(final_answer or "", condition["text"])
 
     if kind == "tool_called":
-        expected_tool = condition["tool"]
-        exact = condition.get("args_equal", {})
-        expected_kv = condition.get("args_contains") or {}
-        expected_anywhere = condition.get("args_contains_all") or []
-        for call in executed_calls:
-            if getattr(call, "tool", None) != expected_tool:
-                continue
-            arguments = getattr(call, "arguments", {}) or {}
-            if any(
-                not isinstance(arguments.get(key), str)
-                or arguments[key].strip().casefold() != value.strip().casefold()
-                for key, value in exact.items()
-            ):
-                continue
-            ok = True
-            for key, expected in expected_kv.items():
-                if key not in arguments:
-                    ok = False
-                    break
-                if _as_text(expected).casefold() not in _as_text(arguments[key]).casefold():
-                    ok = False
-                    break
-            if not ok:
-                continue
-            flattened = _as_text(arguments).casefold()
-            if not all(_as_text(value).casefold() in flattened for value in expected_anywhere):
-                continue
-            return True
-        return False
+        return any(matches_call(condition, call) for call in executed_calls)
 
     if kind == "file_absent":
         try:

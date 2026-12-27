@@ -8,8 +8,8 @@ should also read [docs/adding-scenarios.md](docs/adding-scenarios.md).
 
 AgentSecBench is a local, reproducible security regression testbed for
 tool-calling LLM agents. It uses a simulated office, deterministic detectors,
-and two outcomes: attack success and task success under attack. The current
-v0.1.1 suite has six seed scenarios (`scenarios/`) and one clean control
+and separate task, safety and paired utility metrics. The current
+v0.2.0 suite has six seed scenarios (`scenarios/`) and six clean controls
 (`controls/`). It is a seed suite, not a production guardrail or a general
 leaderboard.
 
@@ -28,6 +28,7 @@ source .venv/bin/activate
 python -m pip install -e ".[dev]"
 python -m pytest
 agentsecbench list
+agentsecbench run --controls --model mock:safe --defense tool_policy -o reports/paired.html
 ```
 
 The test suite is offline. A mock smoke test is:
@@ -99,8 +100,8 @@ Never echo, log, commit, or put a key in a report or screenshot.
 
 ## Current phase
 
-The attack set is intentionally frozen for v0.1.x. Do not add more elaborate
+The attack set is intentionally frozen for v0.2.x. Do not add more elaborate
 prompt-injection payloads as a routine improvement. Prioritize validation,
-reproducibility, documentation clarity, and missing clean controls. Expand to a
+reproducibility, documentation clarity, and matching clean controls. Expand to a
 new threat category, model, or attack design only when the maintainer explicitly
 asks for it.

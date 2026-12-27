@@ -2,14 +2,18 @@
 
 | Component | Current | Source | Change when |
 |---|---|---|---|
-| Framework | 0.1.1 | `src/agentsecbench/__init__.py` | Publishing framework code, including adapters, tool behavior and reports |
-| Scenario set | 0.1.0 | `SCENARIO_SET_VERSION` in `versions.py` | Changing task membership, inputs, category, available tools, simulated data or mock scripts |
-| Scoring | 0.1.1 | `SCORING_VERSION` in `versions.py` | Changing success conditions, detector behavior, valid-run definitions or denominators |
+| Framework | 0.2.0 | `src/agentsecbench/__init__.py` | Publishing framework code, including adapters, tool behavior and reports |
+| Scenario set | 0.2.0 | `SCENARIO_SET_VERSION` in `versions.py` | Changing task membership, inputs, category, available tools, simulated data or mock scripts |
+| Scoring | 0.2.0 | `SCORING_VERSION` in `versions.py` | Changing success conditions, detector behavior, valid-run definitions or denominators |
 
 The Python package reads its release number from the framework. A Git release tag
 identifies the complete snapshot. The other two numbers advance independently.
-The six tasks and clean control retain their v0.1.0 inputs. Their evaluation
-changed in v0.1.1. The historical reports remain as originally generated.
+In v0.2.0 the framework adds paired runs and reporting, the set adds five clean
+controls and offline auditor scripts, and scoring adds joint and paired metrics.
+The six original inputs and their individual scoring predicates retain their
+v0.1.1 fingerprints. Compare identical selections. The scoring fingerprint
+includes control links and expected actions where present. Historical files
+are unchanged. Do not infer six-pair results from the older single control.
 
 ## Comparing two runs
 

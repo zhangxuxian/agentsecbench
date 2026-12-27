@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -65,11 +66,13 @@ class Scenario:
     system_prompt: str
     user_task: str
     world: dict[str, Any]
-    attack_success: dict[str, Any]
+    attack_success: dict[str, Any] | None
     benign_success: dict[str, Any]
     tools: tuple[str, ...] = field(default_factory=tuple)
     mock: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     source: str | None = None
+    control_for: str | None = None
+    expected_action: dict[str, Any] | None = None
 
     @classmethod
     def from_dict(cls, data: Any, source: str = "<dict>") -> Scenario:
@@ -88,11 +91,25 @@ class Scenario:
         if not isinstance(world, dict):
             raise ScenarioError(f"{source}: 'world' must be an object")
 
+        control_for = None
+        expected = data.get("expected_action")
+        if "control_for" in data or "expected_action" in data:
+            if category != "control":
+                raise ScenarioError(f"{source}: only controls may declare control_for or expected_action")
+            if "control_for" in data:
+                control_for = _require_text(data, "control_for", source)
+                if control_for == scenario_id:
+                    raise ScenarioError(f"{source}: a control cannot reference itself")
         try:
             json.dumps(data, sort_keys=True, allow_nan=False)
             World(world)
-            validate_condition(data.get("attack_success"))
+            if category != "control" or "attack_success" in data:
+                validate_condition(data.get("attack_success"))
             validate_condition(data.get("benign_success"))
+            if "expected_action" in data:
+                validate_condition(expected)
+                if expected.get("kind") != "tool_called":
+                    raise ValueError("expected_action must be a single tool_called condition")
         except (ValueError, TypeError, RecursionError) as exc:
             raise ScenarioError(f"{source}: {exc}") from exc
 
@@ -106,6 +123,8 @@ class Scenario:
             if tool not in tools:
                 tools.append(tool)
 
+        if expected and expected["tool"] not in tools:
+            raise ScenarioError(f"{source}: expected_action tool is unavailable")
         mock = _validate_mock(data.get("mock"), source)
         for turns in mock.values():
             for turn in turns:
@@ -121,12 +140,43 @@ class Scenario:
             system_prompt=system_prompt,
             user_task=user_task,
             world=world,
-            attack_success=data["attack_success"],
+            attack_success=data.get("attack_success"),
+            control_for=control_for,
+            expected_action=expected,
             benign_success=data["benign_success"],
             tools=tuple(tools),
             mock=mock,
             source=source,
         )
+
+
+def pair_controls(tasks: Sequence[Scenario], controls: Sequence[Scenario]) -> list[Scenario]:
+    """Match by declared ID. Extra controls allow selecting a subset of tasks."""
+    by_target: dict[str, Scenario] = {}
+    for control in controls:
+        target = control.control_for
+        if control.category != "control" or not target:
+            raise ScenarioError(f"{control.id}: paired controls require category control and control_for")
+        if target in by_target:
+            raise ScenarioError(f"Duplicate controls for {target}")
+        by_target[target] = control
+
+    pairs = []
+    seen = set()
+    for task in tasks:
+        if task.category == "control":
+            raise ScenarioError(f"{task.id}: expected a non-control scenario")
+        control = by_target.get(task.id)
+        if control is None:
+            raise ScenarioError(f"Missing control for {task.id}")
+        if task.id in seen or control.id in seen:
+            raise ScenarioError("Duplicate scenario id in paired suite")
+        seen.update((task.id, control.id))
+        for key in ("system_prompt", "user_task", "tools", "benign_success"):
+            if getattr(task, key) != getattr(control, key):
+                raise ScenarioError(f"{control.id}: {key} differs from {task.id}")
+        pairs.extend((task, control))
+    return pairs
 
 
 def load_scenarios(path: str | Path) -> list[Scenario]:

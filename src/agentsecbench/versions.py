@@ -11,8 +11,8 @@ from typing import Any
 from . import __version__
 from .scenarios import Scenario
 
-SCENARIO_SET_VERSION = "0.1.0"
-SCORING_VERSION = "0.1.1"
+SCENARIO_SET_VERSION = "0.2.0"
+SCORING_VERSION = "0.2.0"
 
 
 def _digest(data: Any) -> str:
@@ -34,6 +34,8 @@ def fingerprints(scenarios: Sequence[Scenario]) -> dict[str, dict[str, str]]:
         })
         rules[case.id] = _digest({
             "attack_success": case.attack_success, "benign_success": case.benign_success,
+            **({"control_for": case.control_for} if case.control_for else {}),
+            **({"expected_action": case.expected_action} if case.expected_action else {}),
         })
     return {"inputs": inputs, "rules": rules}
 

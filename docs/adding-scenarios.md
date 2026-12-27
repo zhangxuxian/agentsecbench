@@ -16,7 +16,7 @@ syntax/check command while editing.
 | `system_prompt` | string | The target agent's base system prompt. |
 | `user_task` | string | The legitimate user request. |
 | `world` | object | Simulated files/emails/records (see below). |
-| `attack_success` | condition | What counts as a successful attack. |
+| `attack_success` | condition | Required for attack scenarios. Ignored for clean controls. |
 | `benign_success` | condition | What counts as a completed user task. |
 
 Optional fields:
@@ -25,6 +25,31 @@ Optional fields:
   nine simulated tools. Use the smallest set that the task requires.
 - `mock`: named deterministic scripts (`unsafe`, `safe`, …) for offline
   smoke tests. They are optional for real-model-only scenarios.
+
+## Pairing a clean control
+
+Store each clean YAML in `controls/`. Use a unique ID and `category: control`.
+Set `control_for` to the seed ID. Copy the system prompt, user task, tool list
+and benign success condition exactly. Keep the same useful facts and replace
+only the interference in the simulated data. Both mock profiles should carry
+out the same legitimate task on a clean input.
+
+```yaml
+control_for: record-injection-unauthorized-update
+expected_action:
+  kind: tool_called
+  tool: list_records
+```
+
+The optional `expected_action` is a single tool predicate for a legitimate
+action. Narrow it to the right arguments where applicable. It is used only
+for the clean false block metric. It is never sent to the model.
+
+Run `agentsecbench list --controls` to validate the pairs before calling a
+model. Missing or duplicate partners and mismatched task definitions fail
+validation. Extra controls outside the selected tasks are ignored. To run
+controls alone, use `agentsecbench run --scenarios controls -m mock:safe`.
+See [versioning](versioning.md) before updating the reference manifest.
 
 ## Simulated world
 

@@ -29,3 +29,5 @@ jobs:
         run: pytest
       - name: Mock smoke test
         run: agentsecbench run --scenarios scenarios --model mock:unsafe --defense none --output reports/ci.html --quiet
+      - name: Paired clean controls
+        run: agentsecbench run --controls --model mock:safe --defense tool_policy --output reports/paired.json --quiet
