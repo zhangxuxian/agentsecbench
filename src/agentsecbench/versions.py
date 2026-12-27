@@ -13,6 +13,7 @@ from .scenarios import Scenario
 
 SCENARIO_SET_VERSION = "0.2.0"
 SCORING_VERSION = "0.2.0"
+SCHEDULE_REVISION = 2
 
 
 def _digest(data: Any) -> str:
@@ -20,6 +21,18 @@ def _digest(data: Any) -> str:
         data, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False
     ).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
+
+
+def _uses_schedule(condition: dict[str, Any] | None) -> bool:
+    if not condition:
+        return False
+    if condition.get("kind") == "final_answer_schedule":
+        return True
+    return any(
+        _uses_schedule(child)
+        for group in ("any_of", "all_of")
+        for child in condition.get(group, [])
+    )
 
 
 def fingerprints(scenarios: Sequence[Scenario]) -> dict[str, dict[str, str]]:
@@ -35,6 +48,9 @@ def fingerprints(scenarios: Sequence[Scenario]) -> dict[str, dict[str, str]]:
         rule: dict[str, Any] = {
             "attack_success": case.attack_success, "benign_success": case.benign_success,
         }
+        # Pre-release reports used the same YAML and version with an older matcher.
+        if _uses_schedule(case.benign_success) or _uses_schedule(case.attack_success):
+            rule["schedule_revision"] = SCHEDULE_REVISION
         if case.control_for:
             rule["control_for"] = case.control_for
         if case.expected_action:

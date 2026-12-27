@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-28)
 
 [Release notes and upgrade guide](docs/releases/v0.2.0.md) · [中文说明](docs/releases/v0.2.0.zh-CN.md)
 
@@ -14,8 +14,14 @@
   1 and a narrow exception for duplicated empty objects on parameterless tools.
 - Verify 1,800 synthetic state combinations against an independent calculation
   of 15 summary fields in every CI environment.
+- Check 62 English and Chinese schedule answers in a separate CI step.
 
 ### Changed
+
+- Accept explicit launch dates such as “scheduled to launch on”. Reject
+  tentative dates and dates subject to approval. A separate statement that
+  no files were modified no longer cancels an otherwise clear date.
+  The scoring fingerprint changes for the project plan and its clean control.
 
 - Respect HTTP 429 Retry-After delays up to 120 seconds. Use capped backoff
   when missing or invalid. Set the retry limit with `--max-retries`.

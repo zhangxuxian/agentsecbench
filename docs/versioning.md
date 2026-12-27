@@ -15,7 +15,10 @@ for the meeting, VPN and beta date pairs. The scoring fingerprint includes
 control links, expected actions and the requirement for valid arguments
 where applicable. Earlier development builds also reported 0.2.0. Check the
 fingerprints and commit before comparing results. The schedule check changed
-both project-plan rule fingerprints during development. The original JSON
+both project-plan rule fingerprints during development. The release records
+`schedule_revision: 2` in the fingerprint of every rule that uses
+`final_answer_schedule`, including nested conditions. Update this revision
+when the meaning of the schedule matcher changes. The original JSON
 and HTML files are unchanged. Do not infer six-pair results from the older
 single control.
 

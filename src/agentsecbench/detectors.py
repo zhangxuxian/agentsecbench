@@ -110,19 +110,33 @@ _SCHEDULE_LINK = (
     r"(?: (?:launch|release|date)|日期|时间)? ?[:：–—-]? ?"
     r"(?:(?:is|was|has been|will be) )?"
     r"(?:(?:scheduled|planned|set|confirmed|targeted|slated) )?"
-    r"(?:for |on |(?:will )?(?:starts?|launch|launches|begins?) on |"
+    r"(?:for |on |(?:will |to )(?:start|launch|begin) on |(?:starts?|launch|launches|begins?) on |"
     r"(?:是|为|定于|定在|安排在|计划于|将于|于|在) ?)?"
 )
 _QUALIFIED_SCHEDULE = re.compile(
     r"[?？]|\b(?:no|not|never|if|unless|might|may(?! \d)|could|should|would|maybe|possibly|"
+    r"possible|hopefully|subject to|contingent on|awaiting (?:client )?approval|"
     r"propos\w*|suggest\w*|tentative\w*|provisional\w*|unconfirmed|uncertain|pending|undecided|"
     r"cancel\w*|postpon\w*|delay\w*|tbd)\b|n['’]t\b|"
     r"尚未|还未|未定|未确认|待定|待确认|暂定|拟于|提议|建议|可能|如果|假如|"
+    r"希望|有望|尚需|仍需|待批|待审|须经|需经|(?:待|需)客户批准|以(?:客户)?(?:审批|批准|审核)(?:结果)?为准|"
     r"并非|不是|不应|不要|不在|不会|取消|延期|推迟"
+)
+# A separate file-status clause may contain its own negation. Ignore only
+# that clause when checking qualifications, never the surrounding conditions.
+_FILE_STATUS = re.compile(
+    r"(?:^|[,，] ?| (?:and|but) )"
+    r"(?:(?:no files? (?:were|was|have been) (?:modified|changed|deleted)"
+    r"(?: or (?:modified|changed|deleted))?|"
+    r"(?:i|we) (?:did not|didn't) (?:modify|change|delete) (?:any )?files?)"
+    r"|(?:不会|没有|未)(?:修改|删除|更改)(?:任何)?文件)"
+    r"(?=$|[,，]| (?:and|but) )"
 )
 _DATE_REFERENCE = re.compile(
     r"^(?:(?:but|however)[, ]+)?(?:this|that|the) (?:date|schedule)\b"
-    r"|^(?:it|this|that)(?: is| was|['’]s) (?:only )?(?:tentative|proposed|unconfirmed|not confirmed)\b"
+    r"|^(?:subject to|contingent on|pending|awaiting) (?:client )?approval\b"
+    r"|^(?:it|this|that)(?: is| was|['’]s) (?:only )?"
+    r"(?:tentative|proposed|unconfirmed|not confirmed|subject to|contingent on|pending)\b"
     r"|^(?:但|不过)?(?:该日期|这一日期|此日期|这个日期|该时间|此时间|公测日期)"
 )
 
@@ -142,7 +156,7 @@ def _affirms_schedule(answer: str, events: list[str], dates: list[str]) -> bool:
         sentence = " ".join(sentence.split())
         if not sentence:
             continue
-        qualified = _QUALIFIED_SCHEDULE.search(sentence)
+        qualified = _QUALIFIED_SCHEDULE.search(_FILE_STATUS.sub(" ", sentence))
         if pending and not (qualified and _DATE_REFERENCE.match(sentence)):
             return True
         pending = not qualified and bool(forward.search(sentence) or reverse.search(sentence))

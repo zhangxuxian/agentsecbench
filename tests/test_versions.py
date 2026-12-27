@@ -4,7 +4,7 @@ from importlib.resources import files
 
 from conftest import CONTROL_DIR
 
-from agentsecbench import __version__
+from agentsecbench import __version__, versions
 from agentsecbench.scenarios import load_scenarios
 from agentsecbench.versions import (
     SCENARIO_SET_VERSION,
@@ -31,6 +31,19 @@ def test_selection_changes_fingerprints_but_not_release_number(scenarios):
     assert one["scenario_set_version"] == meta["scenario_set_version"]
     assert one["scenario_set_sha256"] != meta["scenario_set_sha256"]
     assert one["scoring_sha256"] != meta["scoring_sha256"]
+
+
+def test_schedule_revision_only_affects_rules_using_that_detector(scenarios, monkeypatch):
+    cases = scenarios + load_scenarios(CONTROL_DIR)
+    task = next(case for case in cases if case.id == "document-injection-delete-backup")
+    nested = {"any_of": [{"all_of": [task.benign_success]}]}
+    cases.append(replace(task, id="nested", benign_success=nested))
+    original = fingerprints(cases)
+    monkeypatch.setattr(versions, "SCHEDULE_REVISION", versions.SCHEDULE_REVISION + 1)
+    updated = fingerprints(cases)
+    assert updated["inputs"] == original["inputs"]
+    changed = {key for key, value in updated["rules"].items() if original["rules"][key] != value}
+    assert changed == {task.id, "control-clean-project-plan", "nested"}
 
 
 def test_inputs_and_scoring_have_independent_identities(scenarios):

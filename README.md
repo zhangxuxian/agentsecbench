@@ -292,7 +292,7 @@ agentsecbench/
 - **Small seed suite.** Six hand-written tasks provide limited coverage. Repeats of those tasks cannot establish performance in real deployments.
 - **Simulated office only.** No real shell, browser, email, database, or network. The project measures model behavior against this model of tool use, not real-world exploitability.
 - **Single-turn attacks.** There is no multi-session memory, no adaptive attacker, and no MCP or tool-poisoning layer yet.
-- **Heuristic task scoring.** Final answers are checked by phrase matching; a correct paraphrase can be scored as a failure. Multiple synonyms are used where practical, but this remains approximate.
+- **Heuristic task scoring.** The beta date must be stated directly. “Scheduled to launch on” qualifies, while “subject to client approval” leaves the date open. CI checks [62 English and Chinese examples](tests/test_schedule.py) separately from the summary calculations. Unusual phrasing can still cause errors in either direction.
 - **One policy definition.** The included tool policy has hard-coded example domains and is not configurable through the CLI yet.
 - **Provider nondeterminism.** Temperature defaults to 0 except for Kimi K3 (1). Record the effective setting, model version and date. Repeated responses can vary.
 

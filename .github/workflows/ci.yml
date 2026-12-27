@@ -26,7 +26,9 @@ jobs:
       - name: Check Python
         run: python -m ruff check src tests
       - name: Run tests
-        run: python -m pytest --ignore=tests/test_scoring_matrix.py
+        run: python -m pytest --ignore=tests/test_scoring_matrix.py --ignore=tests/test_schedule.py
+      - name: Check English and Chinese schedule answers
+        run: python -m pytest tests/test_schedule.py
       - name: Verify 1,800 scoring combinations and 27,000 field comparisons
         run: python -m pytest -s tests/test_scoring_matrix.py
       - name: Mock smoke test
