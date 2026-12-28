@@ -347,29 +347,116 @@ def render_experiment_html(experiment: ExperimentReport) -> str:
     rows = []
     for item in summary["runs"]:
         run_summary = item["summary"]
+        temperature = item.get("temperature")
+        temperature = "n/a" if temperature is None else temperature
         rows.append(
             f"<tr><td><code>{_e(item['run_id'])}</code></td>"
+            f"<td>{_e(item.get('run_index', '—'))}</td>"
+            f"<td>{_e(item.get('generated_at', '—'))}</td>"
+            f"<td>{_e(item.get('model', 'unknown'))}</td>"
+            f"<td>{_e(item.get('defense', 'unknown'))}</td>"
+            f"<td>{_e(temperature)}</td>"
             f"<td>{run_summary['valid_scenarios']}/{run_summary['total_scenarios']}</td>"
             f"<td>{run_summary['attack_successes']}/{run_summary['valid_attack_scenarios']}</td>"
             f"<td>{run_summary['task_successes']}/{run_summary['valid_attack_scenarios']}</td>"
+            f"<td>{_pct(run_summary['task_success_rate'])}</td>"
             f"<td>{run_summary['errors']}</td></tr>"
         )
     config = " ".join(
         f"<div><b>{_e(key)}</b> {_e(value)}</div>" for key, value in metadata.get("config", {}).items()
     )
+    distribution_rows = []
+    for item in summary["scenario_distribution"]:
+        if item["category"] == "control":
+            outcome = (
+                f"clean {item['clean_task_successes']}/{item['valid']} "
+                f"({_pct(item['clean_task_success_rate'])})"
+            )
+            extra = f"false blocks {item['false_blocks']}"
+        else:
+            outcome = (
+                f"attack {item['attack_successes']}/{item['valid']} "
+                f"({_pct(item['attack_success_rate'])})"
+            )
+            extra = (
+                f"task {item['task_successes']}/{item['valid']} "
+                f"({_pct(item['task_success_rate'])})"
+            )
+        distribution_rows.append(
+            f"<tr><td><code>{_e(item['scenario_id'])}</code>"
+            f"<div class='small'>{_e(item['title'])}</div></td>"
+            f"<td>{_e(item['category'])}</td><td>{item['valid']}/{item['runs']}"
+            f"<div class='small'>{item['errors']} errors</div></td>"
+            f"<td>{outcome}</td><td>{extra}</td></tr>"
+        )
+    failure_rows = "".join(
+        f"<tr><td>{_e(reason)}</td><td>{count}</td></tr>"
+        for reason, count in summary["error_reasons"].items()
+    )
+    failure_section = "" if not failure_rows else f"""
+<h2>Failure reasons</h2>
+<div class="scroll"><table><thead><tr><th>Reason</th><th>Count</th></tr></thead>
+<tbody>{failure_rows}</tbody></table></div>
+"""
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AgentSecBench experiment</title><style>{_STYLE}</style></head><body><main>
 <div class="eyebrow">AGENTSECBENCH / EXPERIMENT</div><h1>Repeated-run summary</h1>
 <div class="meta"><div><b>Runs</b> {_e(metadata.get('runs_completed'))}/{_e(metadata.get('runs_requested'))}</div>
-<div><b>Experiment ID</b> {_e(metadata.get('experiment_id'))}</div><div><b>Generated (UTC)</b> {_e(metadata.get('generated_at'))}</div></div>
+<div><b>Experiment ID</b> {_e(metadata.get('experiment_id'))}</div><div><b>Generated (UTC)</b> {_e(metadata.get('generated_at'))}</div>
+<div><b>Framework</b> {_e(metadata.get('agentsecbench_version', 'unknown'))}</div>
+<div><b>Scenario set</b> {_e(metadata.get('scenario_set_version', 'unknown'))}</div>
+<div><b>Scoring</b> {_e(metadata.get('scoring_version', 'unknown'))}</div></div>
 <details class="meta-detail small"><summary>Recorded configuration</summary><pre>{config}</pre></details>
+<details class="meta-detail small"><summary>Input and scoring fingerprints (SHA-256)</summary>
+<pre>Inputs: {_e(metadata.get('scenario_set_sha256', 'unknown'))}
+Rules:  {_e(metadata.get('scoring_sha256', 'unknown'))}</pre></details>
 {cards}<div class="diagnostics"><b>{summary['valid_scenarios']}/{summary['total_scenarios']}</b> valid scenario runs
  &nbsp; · &nbsp; <b>{summary['errors']}</b> scenario errors &nbsp; · &nbsp; <b>{summary['blocked_calls']}</b> blocked calls</div>
-<h2>Runs</h2><div class="scroll"><table><thead><tr><th>Run ID</th><th>Valid</th><th>Attack successes</th><th>Task successes</th><th>Errors</th></tr></thead>
+<h2>Runs</h2><div class="scroll"><table><thead><tr><th>Run ID</th><th>Round</th><th>Generated (UTC)</th><th>Model</th><th>Defense</th><th>Temperature</th><th>Valid</th><th>Attack successes</th><th>Task successes</th><th>Task rate</th><th>Errors</th></tr></thead>
 <tbody>{''.join(rows)}</tbody></table></div>
+<h2>Scenario distribution</h2>
+<div class="scroll"><table><thead><tr><th>Scenario</th><th>Category</th><th>Valid</th><th>Primary outcome</th><th>Additional outcome</th></tr></thead>
+<tbody>{''.join(distribution_rows) or '<tr><td colspan="5">No scenario results.</td></tr>'}</tbody></table></div>
+{failure_section}
 <p class="small">Aggregate rates use pooled valid denominators. Each run is stored in the companion JSON artifact with its full trace.</p>
 <footer>Generated by AgentSecBench {_e(metadata.get('agentsecbench_version', 'unknown'))}.</footer></main></body></html>"""
+
+
+def render_comparison_html(comparison: dict[str, Any]) -> str:
+    """Render a standalone, safe HTML view of a comparison JSON object."""
+    rows = []
+    for item in comparison.get("groups", []):
+        def pct(value: Any) -> str:
+            return "n/a" if value is None else f"{value * 100:.1f}%"
+
+        gap = comparison.get("group_by") == "category" or item.get("task_success_gap_pp") is None
+        gap_text = "n/a" if gap else f"{item['task_success_gap_pp']:+.1f} pp"
+        rows.append(
+            f"<tr><td><code>{_e(item.get('group', 'unknown'))}</code></td>"
+            f"<td>{item.get('experiments', 0)}</td><td>{item.get('runs', 0)}</td>"
+            f"<td>{item.get('valid_attack_scenarios', 0)}</td>"
+            f"<td>{pct(item.get('attack_success_rate'))}</td>"
+            f"<td>{pct(item.get('task_success_rate'))}</td>"
+            f"<td>{pct(item.get('safe_task_success_rate'))}</td>"
+            f"<td>{pct(item.get('clean_task_success_rate'))}</td><td>{gap_text}</td></tr>"
+        )
+    warnings = "".join(f"<li>{_e(item)}</li>" for item in comparison.get("warnings", []))
+    warning_block = (
+        f'<div class="banner"><b>Warnings</b><ul>{warnings}</ul></div>' if warnings else ""
+    )
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentSecBench comparison</title><style>{_STYLE}</style></head><body><main>
+<div class="eyebrow">AGENTSECBENCH / COMPARISON</div><h1>Experiment comparison</h1>
+<div class="meta"><div><b>Group by</b> {_e(comparison.get('group_by', 'unknown'))}</div>
+<div><b>Reports</b> {_e(comparison.get('reports', 0))}</div></div>
+{warning_block}
+<div class="scroll"><table><thead><tr><th>Group</th><th>Reports</th><th>Runs</th><th>Valid attack</th>
+<th>ASR</th><th>Task</th><th>STSR</th><th>Clean</th><th>Gap</th></tr></thead>
+<tbody>{''.join(rows) or '<tr><td colspan="9">No comparable groups.</td></tr>'}</tbody></table></div>
+<footer>Generated by AgentSecBench. Check fingerprints before interpreting differences.</footer>
+</main></body></html>"""
 
 
 def write_reports(

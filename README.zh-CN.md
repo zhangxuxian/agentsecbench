@@ -17,7 +17,7 @@ v0.2.0 包含 6 个种子攻击场景和 6 个正常对照。这是小规模回�
 
 ## 当前版本
 
-v0.3.0 增加了重复运行、可恢复检查点、配置与指纹校验、进度显示和分组报告比较。下一轮维护工作安排在 v0.3.1。
+v0.3.1 改进聚合报告和比较报告，增加严格指纹检查，并继续读取 v0.2.0 和 v0.3.0 JSON 报告。v0.3.0 的数据模型保持兼容。
 
 ## 指标
 
@@ -65,6 +65,13 @@ agentsecbench compare reports/safe-r3/report.json reports/strict-r3/report.json 
 
 比较时如果场景或评分指纹不同，命令会发出警告。按类别分组只汇总攻击侧指标，因为正常对照没有攻击类别。
 
+生成独立的 HTML 比较报告，或者在指纹缺失或不一致时让命令失败。
+
+```bash
+agentsecbench compare reports/safe-r3/report.json reports/strict-r3/report.json \
+  --group-by model --output reports/model-comparison.html --strict
+```
+
 ## 真实模型
 
 远程服务使用明确的 HTTPS 地址，并将 API key 放在环境变量中。本地 HTTP 仅接受回环地址。向服务商发送数据前请阅读 [SECURITY.md](SECURITY.md)。
@@ -73,6 +80,7 @@ agentsecbench compare reports/safe-r3/report.json reports/strict-r3/report.json 
 
 - [English README](README.md)
 - [版本管理与兼容性](docs/versioning.md)
+- [v0.3.1 版本说明](docs/releases/v0.3.1.zh-CN.md)
 - [v0.3.0 版本说明](docs/releases/v0.3.0.zh-CN.md)
 - [版本说明](docs/releases/)
 - [记录的实验结果](docs/results/)

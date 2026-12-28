@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.3.1 (2026-12-28)
+
+### Added
+
+- Aggregate HTML reports now include run metadata, input and scoring fingerprints,
+  per-scenario distributions and grouped failure reasons.
+- `compare` can write an HTML report and supports `--strict` for fingerprint
+  warnings and `--quiet` for script-friendly output.
+- JSON reports carry a schema version while older v0.2.0 and v0.3.0 reports
+  remain readable.
+
+### Compatibility
+
+- Future report schema versions fail with a clear upgrade message instead of
+  being interpreted as current data.
+- Comparison JSON remains machine-readable and existing report fields are kept.
+
+### Verification
+
+- Regression coverage includes legacy report loading, schema rejection, HTML
+  comparison output and strict fingerprint checks.
+
 ## 0.3.0 (2026-12-28)
 
 ### Added

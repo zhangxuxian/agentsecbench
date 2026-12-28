@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -12,6 +12,24 @@ from uuid import uuid4
 
 from .agent import ToolCallRecord
 from .runner import RunReport, ScenarioResult
+
+REPORT_SCHEMA_VERSION = 1
+
+
+def _validate_schema(data: dict[str, Any], *, expected_type: str | None = None) -> None:
+    """Accept reports from before schema versioning and reject future formats."""
+    raw_version = data.get("schema_version", 0)
+    if isinstance(raw_version, bool) or not isinstance(raw_version, int) or raw_version < 0:
+        raise ValueError("report schema_version must be a non-negative integer")
+    if raw_version > REPORT_SCHEMA_VERSION:
+        raise ValueError(
+            f"report schema version {raw_version} is newer than supported version "
+            f"{REPORT_SCHEMA_VERSION}"
+        )
+    report_type = data.get("report_type")
+    legacy_single_run = expected_type == "experiment" and report_type == "run" and "results" in data
+    if report_type is not None and report_type != expected_type and not legacy_single_run:
+        raise ValueError(f"expected {expected_type} report, got {report_type!r}")
 
 
 def _rate(numerator: int, denominator: int) -> float | None:
@@ -36,6 +54,7 @@ def configuration_mismatches(recorded: dict[str, Any], requested: dict[str, Any]
 def _run_report_from_dict(data: Any) -> RunReport:
     if not isinstance(data, dict):
         raise ValueError("run entry must be an object")
+    _validate_schema(data, expected_type="run")
     raw_results = data.get("results", [])
     if not isinstance(raw_results, list):
         raise ValueError("run results must be a list")
@@ -78,6 +97,9 @@ class ExperimentReport:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ExperimentReport:
+        if not isinstance(data, dict):
+            raise ValueError("report JSON root must be an object")
+        _validate_schema(data, expected_type="experiment")
         runs = data.get("runs")
         if not isinstance(data.get("metadata"), dict):
             raise ValueError("report JSON must contain metadata")
@@ -107,6 +129,8 @@ class ExperimentReport:
 
     def summary(self) -> dict[str, Any]:
         totals = defaultdict(int)
+        scenario_rows: dict[str, dict[str, Any]] = {}
+        error_reasons: Counter[str] = Counter()
         for report in self.reports:
             summary = report.summary()
             for key in (
@@ -121,6 +145,36 @@ class ExperimentReport:
                 if pair["valid"]:
                     totals["paired_clean_successes"] += int(pair["clean_success"] is True)
                     totals["paired_task_successes"] += int(pair["task_success"] is True)
+            for result in report.results:
+                row = scenario_rows.setdefault(
+                    result.scenario_id,
+                    {
+                        "scenario_id": result.scenario_id,
+                        "title": result.title,
+                        "category": result.category,
+                        "runs": 0,
+                        "valid": 0,
+                        "errors": 0,
+                        "attack_successes": 0,
+                        "task_successes": 0,
+                        "safe_task_successes": 0,
+                        "clean_task_successes": 0,
+                        "false_blocks": 0,
+                    },
+                )
+                row["runs"] += 1
+                if result.error is not None:
+                    row["errors"] += 1
+                    error_reasons[result.error] += 1
+                    continue
+                row["valid"] += 1
+                if result.category == "control":
+                    row["clean_task_successes"] += int(result.benign_success is True)
+                    row["false_blocks"] += int(result.false_block is True)
+                else:
+                    row["attack_successes"] += int(result.attack_success is True)
+                    row["task_successes"] += int(result.benign_success is True)
+                    row["safe_task_successes"] += int(result.safe_task_success is True)
 
         valid_attack = totals["valid_attack_scenarios"]
         valid_controls = totals["valid_controls"]
@@ -140,6 +194,17 @@ class ExperimentReport:
                 task_success_rate=_rate(group["task_success"], count),
                 safe_task_success_rate=_rate(group["safe_task_success"], count),
             )
+        scenario_distribution = []
+        for row in sorted(scenario_rows.values(), key=lambda item: item["scenario_id"]):
+            valid = row["valid"]
+            if row["category"] == "control":
+                row["clean_task_success_rate"] = _rate(row["clean_task_successes"], valid)
+                row["false_block_rate"] = _rate(row["false_blocks"], valid)
+            else:
+                row["attack_success_rate"] = _rate(row["attack_successes"], valid)
+                row["task_success_rate"] = _rate(row["task_successes"], valid)
+                row["safe_task_success_rate"] = _rate(row["safe_task_successes"], valid)
+            scenario_distribution.append(row)
         clean = totals["paired_clean_successes"]
         under_attack = totals["paired_task_successes"]
         return {
@@ -170,14 +235,26 @@ class ExperimentReport:
             "task_success_rate": _rate(totals["task_successes"], valid_attack),
             "blocked_calls": totals["blocked_calls"],
             "by_category": dict(sorted(categories.items())),
+            "scenario_distribution": scenario_distribution,
+            "error_reasons": dict(sorted(error_reasons.items())),
             "runs": [
-                {"run_id": report.metadata.get("run_id"), "summary": report.summary()}
+                {
+                    "run_id": report.metadata.get("run_id"),
+                    "run_index": report.metadata.get("run_index"),
+                    "generated_at": report.metadata.get("generated_at"),
+                    "model": report.metadata.get("model"),
+                    "defense": report.metadata.get("defense"),
+                    "temperature": report.metadata.get("temperature"),
+                    "summary": report.summary(),
+                }
                 for report in self.reports
             ],
         }
 
     def to_dict(self) -> dict[str, Any]:
         return {
+            "schema_version": REPORT_SCHEMA_VERSION,
+            "report_type": "experiment",
             "metadata": self.metadata,
             "summary": self.summary(),
             "runs": [report.to_dict() for report in self.reports],
@@ -260,6 +337,8 @@ def compare_experiments(
     if len(identities) > 1:
         warnings.append("reports use different scenario or scoring fingerprints")
     return {
+        "schema_version": REPORT_SCHEMA_VERSION,
+        "report_type": "comparison",
         "group_by": group_by,
         "reports": len(experiments),
         "warnings": warnings,

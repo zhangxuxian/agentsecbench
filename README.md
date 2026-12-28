@@ -17,7 +17,7 @@ The v0.2.0 suite contains six seed attack scenarios and six clean controls. This
 
 ## Current release
 
-The v0.3.0 release adds repeated runs, resumable checkpoints, configuration and fingerprint checks, progress output, and grouped report comparison. The next maintenance work is planned for v0.3.1.
+The v0.3.1 release improves aggregate and comparison reports, adds strict fingerprint checks, and keeps older v0.2.0 and v0.3.0 JSON reports readable. The v0.3.0 data model remains compatible.
 
 ## Metrics
 
@@ -65,6 +65,13 @@ agentsecbench compare reports/safe-r3/report.json reports/strict-r3/report.json 
 
 The compare command warns when scenario or scoring fingerprints differ. Category groups report attack-side metrics because clean controls have no attack category.
 
+Write a standalone HTML comparison report or fail when fingerprints are missing or different.
+
+```bash
+agentsecbench compare reports/safe-r3/report.json reports/strict-r3/report.json \
+  --group-by model --output reports/model-comparison.html --strict
+```
+
 ## Real models
 
 Use an explicit HTTPS endpoint for remote providers and keep API keys in environment variables. Local HTTP is accepted only on loopback addresses. Review [SECURITY.md](SECURITY.md) before sending any data to a provider.
@@ -73,6 +80,7 @@ Use an explicit HTTPS endpoint for remote providers and keep API keys in environ
 
 - [Chinese README](README.zh-CN.md)
 - [Versioning and compatibility](docs/versioning.md)
+- [v0.3.1 release notes](docs/releases/v0.3.1.md)
 - [v0.3.0 release notes](docs/releases/v0.3.0.md)
 - [Release notes](docs/releases/)
 - [Recorded results](docs/results/)
