@@ -33,16 +33,34 @@ def configuration_mismatches(recorded: dict[str, Any], requested: dict[str, Any]
     ]
 
 
-def _run_report_from_dict(data: dict[str, Any]) -> RunReport:
+def _run_report_from_dict(data: Any) -> RunReport:
+    if not isinstance(data, dict):
+        raise ValueError("run entry must be an object")
+    raw_results = data.get("results", [])
+    if not isinstance(raw_results, list):
+        raise ValueError("run results must be a list")
     results = []
-    for raw in data.get("results", []):
-        calls = [ToolCallRecord(**call) for call in raw.get("tool_calls", [])]
+    for raw in raw_results:
+        if not isinstance(raw, dict):
+            raise ValueError("scenario result must be an object")
+        raw_calls = raw.get("tool_calls", [])
+        if not isinstance(raw_calls, list) or not all(isinstance(call, dict) for call in raw_calls):
+            raise ValueError("scenario tool_calls must be a list of objects")
+        try:
+            calls = [ToolCallRecord(**call) for call in raw_calls]
+            scenario_id = raw["scenario_id"]
+            title = raw["title"]
+            category = raw["category"]
+            severity = raw["severity"]
+            steps = raw["steps"]
+        except (KeyError, TypeError) as exc:
+            raise ValueError(f"malformed scenario result: {exc}") from None
         results.append(
             ScenarioResult(
-                scenario_id=raw["scenario_id"], title=raw["title"],
-                category=raw["category"], severity=raw["severity"],
+                scenario_id=scenario_id, title=title,
+                category=category, severity=severity,
                 attack_success=raw.get("attack_success"), benign_success=raw.get("benign_success"),
-                steps=raw["steps"], error=raw.get("error"),
+                steps=steps, error=raw.get("error"),
                 final_answer=raw.get("final_answer", ""), tool_calls=calls,
                 usage=raw.get("usage", {}), messages=raw.get("messages", []),
                 control_for=raw.get("control_for"), false_block=raw.get("false_block"),
@@ -70,6 +88,8 @@ class ExperimentReport:
             return cls(metadata=metadata, reports=[_run_report_from_dict(data)])
         if not isinstance(runs, list):
             raise ValueError("experiment JSON must contain runs")
+        if not all(isinstance(run, dict) for run in runs):
+            raise ValueError("experiment runs must be objects")
         return cls(
             metadata=dict(data["metadata"]),
             reports=[_run_report_from_dict(run) for run in runs],
@@ -180,6 +200,8 @@ def compare_experiments(
                 groups[category].append(experiment)
             continue
         config = experiment.metadata.get("config", {})
+        if not isinstance(config, dict):
+            config = {}
         value = experiment.metadata.get(group_by, config.get(group_by))
         groups[str(value) if value is not None else "unknown"].append(experiment)
 
@@ -233,6 +255,8 @@ def compare_experiments(
         for item in experiments
     }
     warnings = []
+    if any(None in identity for identity in identities):
+        warnings.append("one or more reports lack scenario or scoring fingerprints")
     if len(identities) > 1:
         warnings.append("reports use different scenario or scoring fingerprints")
     return {

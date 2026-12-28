@@ -157,6 +157,28 @@ def test_cli_resume_rejects_configuration_mismatch(scenarios, tmp_path, capsys):
     assert "configuration mismatch" in capsys.readouterr().err
 
 
+def test_cli_resume_rejects_changed_scenario_fingerprint(scenarios, tmp_path, capsys):
+    output = tmp_path / "fingerprint-mismatch"
+    config = {
+        "scenarios": str(SCENARIO_DIR), "controls": None, "model": "mock:safe",
+        "base_url": None, "defense": "none", "max_steps": 8,
+        "temperature": None, "timeout_seconds": 60.0, "max_retries": 2,
+    }
+    first = run_suite(scenarios, _factory("safe"), get_defense("none"), config=config, run_index=1)
+    initial = ExperimentReport(
+        make_experiment_metadata(config=config, reports=[first], runs_requested=2), [first]
+    )
+    initial.metadata["scenario_set_sha256"] = "stale"
+    write_experiment_reports(initial, output / "report.html")
+    assert main(
+        [
+            "run", "--scenarios", str(SCENARIO_DIR), "--model", "mock:safe",
+            "--runs", "2", "--resume", "-o", str(output),
+        ]
+    ) == 2
+    assert "scenario_set_sha256" in capsys.readouterr().err
+
+
 def test_compare_groups_models_and_categories(scenarios):
     safe = run_suite(
         scenarios, _factory("safe"), get_defense("none"), model_name="mock:safe", run_index=1
@@ -197,3 +219,9 @@ def test_compare_cli_writes_json_and_warns_on_fingerprint_difference(scenarios, 
     assert main(["compare", str(one), str(two), "--group-by", "model", "-o", str(output)]) == 0
     assert "different scenario or scoring fingerprints" in capsys.readouterr().err
     assert json.loads(output.read_text(encoding="utf-8"))["reports"] == 2
+
+
+def test_compare_rejects_malformed_run_entry(tmp_path):
+    path = tmp_path / "malformed.json"
+    path.write_text(json.dumps({"metadata": {}, "runs": ["bad"]}), encoding="utf-8")
+    assert main(["compare", str(path)]) == 2

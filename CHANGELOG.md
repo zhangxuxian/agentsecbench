@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (unreleased)
+## 0.3.0 (2026-12-28)
 
 ### Added
 
@@ -14,12 +14,21 @@
 - Print per-run progress unless `--quiet` is selected.
 - Compare single-run or aggregate JSON by model, defense, temperature, or
   scenario category. Fingerprint differences are reported as warnings.
+- Refuse to resume when the recorded scenario or scoring fingerprint differs
+  from the current inputs.
+- Validate report structure before comparison and return a readable error for
+  malformed JSON entries.
 
 ### Documentation
 
 - Keep the root README focused on scope, metrics and common commands. Detailed
   release notes and recorded results remain under `docs/releases/` and
   `docs/results/`.
+
+## 0.3.1 (planned)
+
+The next patch release is reserved for report presentation refinements, command
+line ergonomics, and compatibility fixes that preserve the v0.3.0 data model.
 
 ## 0.2.0 (2026-12-28)
 

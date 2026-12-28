@@ -15,9 +15,9 @@ English | [中文说明](README.zh-CN.md)
 
 The v0.2.0 suite contains six seed attack scenarios and six clean controls. This is a small regression suite and does not support broad statistical claims or model rankings. It is not a production guardrail or a real-system penetration test.
 
-## Current development build
+## Current release
 
-The `feat/v0.3.0` branch adds repeated runs, resumable checkpoints, configuration recording, progress output, and grouped report comparison. The latest stable release remains [v0.2.0](docs/releases/v0.2.0.md).
+The v0.3.0 release adds repeated runs, resumable checkpoints, configuration and fingerprint checks, progress output, and grouped report comparison. The next maintenance work is planned for v0.3.1.
 
 ## Metrics
 
@@ -73,6 +73,7 @@ Use an explicit HTTPS endpoint for remote providers and keep API keys in environ
 
 - [Chinese README](README.zh-CN.md)
 - [Versioning and compatibility](docs/versioning.md)
+- [v0.3.0 release notes](docs/releases/v0.3.0.md)
 - [Release notes](docs/releases/)
 - [Recorded results](docs/results/)
 - [Adding scenarios](docs/adding-scenarios.md)

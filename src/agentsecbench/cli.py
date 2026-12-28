@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -25,6 +26,7 @@ from .models import (
 from .report import write_experiment_reports, write_reports
 from .runner import RunReport, run_suite
 from .scenarios import ScenarioError, load_scenarios, pair_controls
+from .versions import version_metadata
 
 
 def _pct(value: float | None) -> str:
@@ -207,10 +209,14 @@ def _handle_compare(args: argparse.Namespace) -> int:
         if path.suffix.lower() != ".json":
             print("error: compare output must be a .json path", file=sys.stderr)
             return 2
-        path.parent.mkdir(parents=True, exist_ok=True)
-        import json
-
-        path.write_text(json.dumps(comparison, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(
+                json.dumps(comparison, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            )
+        except OSError as exc:
+            print(f"error: cannot write comparison: {exc}", file=sys.stderr)
+            return 2
         print(f"Comparison JSON: {path.resolve()}")
     return 0
 
@@ -243,6 +249,7 @@ def _handle_run(args: argparse.Namespace) -> int:
             scenarios = scenarios[: args.limit]
         if args.controls:
             scenarios = pair_controls(scenarios, load_scenarios(args.controls))
+        current_versions = version_metadata(scenarios)
         defense: Defense = get_defense(args.defense)
         resolved_temperature = None if args.model.startswith("mock:") else model_temperature(args.model, args.temperature)
         factory = _model_factory(args)
@@ -266,6 +273,12 @@ def _handle_run(args: argparse.Namespace) -> int:
                 return 2
             existing = ExperimentReport.from_json(checkpoint)
             mismatches = configuration_mismatches(existing.metadata.get("config", {}), config)
+            for key in ("scenario_set_sha256", "scoring_sha256"):
+                if existing.metadata.get(key) != current_versions[key]:
+                    mismatches.append(
+                        f"{key}: recorded={existing.metadata.get(key)!r}, "
+                        f"requested={current_versions[key]!r}"
+                    )
             if mismatches:
                 print("warning: configuration mismatch prevents resume:", file=sys.stderr)
                 for mismatch in mismatches:

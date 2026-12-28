@@ -15,9 +15,9 @@ AgentSecBench 把 Agent 放进内存中的模拟办公室，记录不可信内�
 
 v0.2.0 包含 6 个种子攻击场景和 6 个正常对照。这是小规模回归套件，不支持广泛统计结论或模型排名，也不是生产防护库或真实系统渗透工具。
 
-## 当前开发版
+## 当前版本
 
-`feat/v0.3.0` 增加了重复运行、可恢复检查点、配置记录、进度显示和分组报告比较。最新稳定版仍是 [v0.2.0](docs/releases/v0.2.0.zh-CN.md)。
+v0.3.0 增加了重复运行、可恢复检查点、配置与指纹校验、进度显示和分组报告比较。下一轮维护工作安排在 v0.3.1。
 
 ## 指标
 
@@ -73,6 +73,7 @@ agentsecbench compare reports/safe-r3/report.json reports/strict-r3/report.json 
 
 - [English README](README.md)
 - [版本管理与兼容性](docs/versioning.md)
+- [v0.3.0 版本说明](docs/releases/v0.3.0.zh-CN.md)
 - [版本说明](docs/releases/)
 - [记录的实验结果](docs/results/)
 - [新增场景](docs/adding-scenarios.md)
