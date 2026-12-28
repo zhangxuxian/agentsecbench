@@ -6,6 +6,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
+from uuid import uuid4
 
 from .agent import ToolCallRecord, run_agent
 from .defenses import Defense
@@ -223,6 +224,9 @@ def run_suite(
     max_steps: int = 8,
     model_name: str | None = None,
     temperature: float | None = None,
+    run_id: str | None = None,
+    run_index: int | None = None,
+    config: dict[str, Any] | None = None,
 ) -> RunReport:
     versions = version_metadata(scenarios)
     tasks = {s.id: s for s in scenarios if s.category != "control"}
@@ -243,6 +247,9 @@ def run_suite(
         "defense": defense.name,
         "max_steps": max_steps,
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z"),
+        "run_id": run_id or uuid4().hex,
+        "run_index": run_index,
+        "config": dict(config or {}),
         **versions,
         "temperature": temperature,
         "synthetic_mock": synthetic,

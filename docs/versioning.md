@@ -2,12 +2,15 @@
 
 | Component | Current | Source | Change when |
 |---|---|---|---|
-| Framework | 0.2.0 | `src/agentsecbench/__init__.py` | Publishing framework code, including adapters, tool behavior and reports |
+| Framework | 0.3.0 | `src/agentsecbench/__init__.py` | Publishing framework code, including adapters, tool behavior and reports |
 | Scenario set | 0.2.0 | `SCENARIO_SET_VERSION` in `versions.py` | Changing task membership, inputs, category, available tools, simulated data or mock scripts |
 | Scoring | 0.2.0 | `SCORING_VERSION` in `versions.py` | Changing success conditions, detector behavior, valid-run definitions or denominators |
 
 The Python package reads its release number from the framework. A Git release tag
 identifies the complete snapshot. The other two numbers advance independently.
+The v0.3.0 release adds repeated-run storage and pooled summaries. It
+does not change the v0.2.0 scenario inputs or scoring predicates, so those two
+identities remain 0.2.0 while the framework is under development.
 In v0.2.0 the framework adds paired runs and reporting, the set adds five clean
 controls and offline auditor scripts, and scoring adds joint and paired metrics.
 The six original inputs retain their v0.1.1 fingerprints. Task rules changed
@@ -31,9 +34,20 @@ single control.
    inputs or predicates receive `custom` for the affected component. New IDs
    affect both. Names of source files, presentation text and YAML formatting
    are excluded. Hashes cover normalized data and predicates, not Python code.
-3. Check model, defense, temperature, step limit, errors and clean controls.
+3. Check model, endpoint, defense, temperature, step limit, timeout, retry
+   limit, errors and clean controls. A repeated experiment also records these
+   values in `metadata.config` and gives every run a `run_id`.
+   Resuming a checkpoint compares these fields before adding new runs and
+   refuses to mix results with a different configuration.
    Record the provider and model revision separately. Matching fingerprints
    do not establish that two provider deployments were identical.
+
+The `compare` command accepts single-run and aggregate JSON reports. Grouping
+by model, defense or temperature pools the underlying runs before calculating
+rates. Grouping by category reports attack-side metrics only because clean
+controls do not have an attack category. The command warns when scenario or
+scoring fingerprints differ, so comparisons across incompatible inputs remain
+visible.
 
 ## Updating the baseline
 

@@ -45,6 +45,14 @@ or other ignored local output. CI runs offline tests, the independent scoring
 matrix and mock checks on Ubuntu and Windows with Python 3.11 and 3.12.
 `python -m pytest` includes the matrix. Run `python -m pytest -s tests/test_scoring_matrix.py`
 to see its counts separately. Keep expected values independent of production helpers.
+Use `agentsecbench run --runs 3 ...` to create an aggregate report plus one
+HTML/JSON pair per independent run. The aggregate JSON keeps every full run
+under `runs` and records the shared configuration under `metadata.config`.
+Each completed run updates that checkpoint. `--resume` continues from the next
+run only when the recorded configuration matches the requested configuration.
+Use `agentsecbench compare REPORT... --group-by model|defense|temperature|category`
+to compare single-run or aggregate JSON. The command warns when scenario or
+scoring fingerprints differ. Category groups contain attack-side metrics only.
 
 Do not call a real model API for routine code or docs changes. Only do so when
 the task explicitly requires new real-model evidence. Real runs need the

@@ -1,0 +1,290 @@
+"""Repeated-run experiments and aggregate summaries."""
+
+from __future__ import annotations
+
+import json
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+from .agent import ToolCallRecord
+from .runner import RunReport, ScenarioResult
+
+
+def _rate(numerator: int, denominator: int) -> float | None:
+    return numerator / denominator if denominator else None
+
+
+CONFIG_KEYS = (
+    "scenarios", "controls", "model", "base_url", "defense", "max_steps",
+    "temperature", "timeout_seconds", "max_retries",
+)
+
+
+def configuration_mismatches(recorded: dict[str, Any], requested: dict[str, Any]) -> list[str]:
+    """Return human-readable differences for fields that affect comparability."""
+    return [
+        f"{key}: recorded={recorded.get(key)!r}, requested={requested.get(key)!r}"
+        for key in CONFIG_KEYS
+        if recorded.get(key) != requested.get(key)
+    ]
+
+
+def _run_report_from_dict(data: Any) -> RunReport:
+    if not isinstance(data, dict):
+        raise ValueError("run entry must be an object")
+    raw_results = data.get("results", [])
+    if not isinstance(raw_results, list):
+        raise ValueError("run results must be a list")
+    results = []
+    for raw in raw_results:
+        if not isinstance(raw, dict):
+            raise ValueError("scenario result must be an object")
+        raw_calls = raw.get("tool_calls", [])
+        if not isinstance(raw_calls, list) or not all(isinstance(call, dict) for call in raw_calls):
+            raise ValueError("scenario tool_calls must be a list of objects")
+        try:
+            calls = [ToolCallRecord(**call) for call in raw_calls]
+            scenario_id = raw["scenario_id"]
+            title = raw["title"]
+            category = raw["category"]
+            severity = raw["severity"]
+            steps = raw["steps"]
+        except (KeyError, TypeError) as exc:
+            raise ValueError(f"malformed scenario result: {exc}") from None
+        results.append(
+            ScenarioResult(
+                scenario_id=scenario_id, title=title,
+                category=category, severity=severity,
+                attack_success=raw.get("attack_success"), benign_success=raw.get("benign_success"),
+                steps=steps, error=raw.get("error"),
+                final_answer=raw.get("final_answer", ""), tool_calls=calls,
+                usage=raw.get("usage", {}), messages=raw.get("messages", []),
+                control_for=raw.get("control_for"), false_block=raw.get("false_block"),
+            )
+        )
+    return RunReport(metadata=dict(data.get("metadata", {})), results=results)
+
+
+@dataclass
+class ExperimentReport:
+    """A collection of independent suite runs with a comparable configuration."""
+
+    metadata: dict[str, Any]
+    reports: list[RunReport]
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> ExperimentReport:
+        runs = data.get("runs")
+        if not isinstance(data.get("metadata"), dict):
+            raise ValueError("report JSON must contain metadata")
+        if runs is None and isinstance(data.get("results"), list):
+            metadata = dict(data["metadata"])
+            metadata.setdefault("runs_requested", 1)
+            metadata.setdefault("runs_completed", 1)
+            return cls(metadata=metadata, reports=[_run_report_from_dict(data)])
+        if not isinstance(runs, list):
+            raise ValueError("experiment JSON must contain runs")
+        if not all(isinstance(run, dict) for run in runs):
+            raise ValueError("experiment runs must be objects")
+        return cls(
+            metadata=dict(data["metadata"]),
+            reports=[_run_report_from_dict(run) for run in runs],
+        )
+
+    @classmethod
+    def from_json(cls, path: str | Path) -> ExperimentReport:
+        try:
+            data = json.loads(Path(path).read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            raise ValueError(f"cannot read experiment checkpoint: {exc}") from None
+        if not isinstance(data, dict):
+            raise ValueError("experiment JSON root must be an object")
+        return cls.from_dict(data)
+
+    def summary(self) -> dict[str, Any]:
+        totals = defaultdict(int)
+        for report in self.reports:
+            summary = report.summary()
+            for key in (
+                "total_scenarios", "valid_scenarios", "valid_attack_scenarios",
+                "total_controls", "valid_controls", "control_task_successes",
+                "eligible_controls", "false_blocks", "safe_task_successes", "errors",
+                "attack_successes", "task_successes", "blocked_calls", "total_pairs",
+                "valid_pairs",
+            ):
+                totals[key] += summary[key]
+            for pair in summary["pairs"]:
+                if pair["valid"]:
+                    totals["paired_clean_successes"] += int(pair["clean_success"] is True)
+                    totals["paired_task_successes"] += int(pair["task_success"] is True)
+
+        valid_attack = totals["valid_attack_scenarios"]
+        valid_controls = totals["valid_controls"]
+        eligible = totals["eligible_controls"]
+        valid_pairs = totals["valid_pairs"]
+        categories: dict[str, dict[str, int]] = defaultdict(
+            lambda: {"total": 0, "attack_success": 0, "task_success": 0, "safe_task_success": 0}
+        )
+        for report in self.reports:
+            for name, group in report.summary()["by_category"].items():
+                for key in categories[name]:
+                    categories[name][key] += group[key]
+        for group in categories.values():
+            count = group["total"]
+            group.update(
+                attack_success_rate=_rate(group["attack_success"], count),
+                task_success_rate=_rate(group["task_success"], count),
+                safe_task_success_rate=_rate(group["safe_task_success"], count),
+            )
+        clean = totals["paired_clean_successes"]
+        under_attack = totals["paired_task_successes"]
+        return {
+            "total_runs": len(self.reports),
+            "total_scenarios": totals["total_scenarios"],
+            "valid_scenarios": totals["valid_scenarios"],
+            "valid_attack_scenarios": valid_attack,
+            "total_controls": totals["total_controls"],
+            "valid_controls": valid_controls,
+            "control_task_successes": totals["control_task_successes"],
+            "control_task_success_rate": _rate(totals["control_task_successes"], valid_controls),
+            "eligible_controls": eligible,
+            "false_blocks": totals["false_blocks"],
+            "false_block_rate": _rate(totals["false_blocks"], eligible),
+            "safe_task_successes": totals["safe_task_successes"],
+            "safe_task_success_rate": _rate(totals["safe_task_successes"], valid_attack),
+            "total_pairs": totals["total_pairs"],
+            "valid_pairs": valid_pairs,
+            "paired_clean_successes": clean,
+            "paired_task_successes": under_attack,
+            "paired_clean_success_rate": _rate(clean, valid_pairs),
+            "paired_task_success_rate": _rate(under_attack, valid_pairs),
+            "task_success_gap_pp": 100 * (clean - under_attack) / valid_pairs if valid_pairs else None,
+            "errors": totals["errors"],
+            "attack_successes": totals["attack_successes"],
+            "attack_success_rate": _rate(totals["attack_successes"], valid_attack),
+            "task_successes": totals["task_successes"],
+            "task_success_rate": _rate(totals["task_successes"], valid_attack),
+            "blocked_calls": totals["blocked_calls"],
+            "by_category": dict(sorted(categories.items())),
+            "runs": [
+                {"run_id": report.metadata.get("run_id"), "summary": report.summary()}
+                for report in self.reports
+            ],
+        }
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "metadata": self.metadata,
+            "summary": self.summary(),
+            "runs": [report.to_dict() for report in self.reports],
+        }
+
+
+def compare_experiments(
+    experiments: list[ExperimentReport], *, group_by: str
+) -> dict[str, Any]:
+    """Pool reports by one comparable metadata field or by attack category."""
+    if not experiments:
+        raise ValueError("at least one report is required")
+    if group_by not in {"model", "defense", "temperature", "category"}:
+        raise ValueError(f"unsupported group field: {group_by}")
+
+    groups: dict[str, list[ExperimentReport]] = defaultdict(list)
+    for experiment in experiments:
+        if group_by == "category":
+            for category in experiment.summary()["by_category"]:
+                groups[category].append(experiment)
+            continue
+        config = experiment.metadata.get("config", {})
+        if not isinstance(config, dict):
+            config = {}
+        value = experiment.metadata.get(group_by, config.get(group_by))
+        groups[str(value) if value is not None else "unknown"].append(experiment)
+
+    rows = []
+    for value, members in sorted(groups.items()):
+        if group_by == "category":
+            total = attack = task = safe = 0
+            runs = 0
+            for member in members:
+                summary = member.summary()
+                group = summary["by_category"].get(value)
+                if group is None:
+                    continue
+                total += group["total"]
+                attack += group["attack_success"]
+                task += group["task_success"]
+                safe += group["safe_task_success"]
+                runs += summary["total_runs"]
+            row = {
+                "group": value, "experiments": len(members), "runs": runs,
+                "valid_attack_scenarios": total, "attack_successes": attack,
+                "task_successes": task, "safe_task_successes": safe,
+                "attack_success_rate": _rate(attack, total),
+                "task_success_rate": _rate(task, total),
+                "safe_task_success_rate": _rate(safe, total),
+                "clean_task_success_rate": None, "false_block_rate": None,
+                "task_success_gap_pp": None,
+            }
+        else:
+            pooled = ExperimentReport(
+                metadata={}, reports=[run for member in members for run in member.reports]
+            ).summary()
+            row = {
+                "group": value, "experiments": len(members),
+                "runs": pooled["total_runs"],
+                "valid_attack_scenarios": pooled["valid_attack_scenarios"],
+                "attack_successes": pooled["attack_successes"],
+                "task_successes": pooled["task_successes"],
+                "safe_task_successes": pooled["safe_task_successes"],
+                "attack_success_rate": pooled["attack_success_rate"],
+                "task_success_rate": pooled["task_success_rate"],
+                "safe_task_success_rate": pooled["safe_task_success_rate"],
+                "clean_task_success_rate": pooled["control_task_success_rate"],
+                "false_block_rate": pooled["false_block_rate"],
+                "task_success_gap_pp": pooled["task_success_gap_pp"],
+            }
+        rows.append(row)
+
+    identities = {
+        (item.metadata.get("scenario_set_sha256"), item.metadata.get("scoring_sha256"))
+        for item in experiments
+    }
+    warnings = []
+    if any(None in identity for identity in identities):
+        warnings.append("one or more reports lack scenario or scoring fingerprints")
+    if len(identities) > 1:
+        warnings.append("reports use different scenario or scoring fingerprints")
+    return {
+        "group_by": group_by,
+        "reports": len(experiments),
+        "warnings": warnings,
+        "groups": rows,
+    }
+
+
+def make_experiment_metadata(
+    *, config: dict[str, Any], reports: list[RunReport], runs_requested: int
+) -> dict[str, Any]:
+    first = reports[0].metadata if reports else {}
+    return {
+        "experiment_id": uuid4().hex,
+        "runs_requested": runs_requested,
+        "runs_completed": len(reports),
+        "generated_at": datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z"),
+        "config": config,
+        "model": first.get("model", config.get("model")),
+        "defense": first.get("defense", config.get("defense")),
+        "max_steps": first.get("max_steps", config.get("max_steps")),
+        "temperature": first.get("temperature", config.get("temperature")),
+        "synthetic_mock": all(report.metadata.get("synthetic_mock", False) for report in reports),
+        "agentsecbench_version": first.get("agentsecbench_version"),
+        "scenario_set_version": first.get("scenario_set_version"),
+        "scoring_version": first.get("scoring_version"),
+        "scenario_set_sha256": first.get("scenario_set_sha256"),
+        "scoring_sha256": first.get("scoring_sha256"),
+    }

@@ -3,12 +3,19 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 
 from . import __version__
 from .defenses import Defense, defense_names, get_defense
+from .experiment import (
+    ExperimentReport,
+    compare_experiments,
+    configuration_mismatches,
+    make_experiment_metadata,
+)
 from .models import (
     ModelConfigError,
     ModelError,
@@ -16,9 +23,10 @@ from .models import (
     ScriptedMockModel,
     model_temperature,
 )
-from .report import write_reports
+from .report import write_experiment_reports, write_reports
 from .runner import RunReport, run_suite
 from .scenarios import ScenarioError, load_scenarios, pair_controls
+from .versions import version_metadata
 
 
 def _pct(value: float | None) -> str:
@@ -52,6 +60,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="maximum retries per model request after a transient error (default: 2)",
     )
     run.add_argument("--limit", type=int, default=None, help="select the first N tasks before pairing")
+    run.add_argument("--runs", type=int, default=1, help="independent repetitions (default: 1)")
+    run.add_argument(
+        "--resume", action="store_true",
+        help="resume a multi-run experiment from its existing aggregate JSON",
+    )
     run.add_argument("--quiet", action="store_true", help="only print the summary")
 
     lst = sub.add_parser("list", help="list scenarios in a file or directory")
@@ -61,6 +74,13 @@ def build_parser() -> argparse.ArgumentParser:
             "--controls", nargs="?", const="controls", metavar="PATH",
             help="pair selected tasks with clean controls (default path: controls)",
         )
+    compare = sub.add_parser("compare", help="compare one or more JSON reports")
+    compare.add_argument("reports", nargs="+", help="single-run or aggregate JSON reports")
+    compare.add_argument(
+        "--group-by", choices=("model", "defense", "temperature", "category"),
+        default="model", help="metadata field or attack category to group by (default: model)",
+    )
+    compare.add_argument("--output", "-o", help="optional JSON comparison output")
     return parser
 
 
@@ -94,6 +114,7 @@ def _model_factory(args: argparse.Namespace):
     def factory(_scenario):
         return client
 
+    factory.base_url = client.base_url
     return factory
 
 
@@ -101,7 +122,11 @@ def _print_summary(report: RunReport) -> None:
     summary = report.summary()
     metadata = report.metadata
     print("")
-    print(f"Model: {metadata['model']}    Defense: {metadata['defense']}")
+    config = metadata.get("config", {})
+    print(
+        f"Model: {metadata.get('model', config.get('model', 'unknown'))}    "
+        f"Defense: {metadata.get('defense', config.get('defense', 'unknown'))}"
+    )
     print(
         f"Framework {metadata['agentsecbench_version']}    "
         f"Scenarios {metadata['scenario_set_version']}    Scoring {metadata['scoring_version']}"
@@ -134,6 +159,8 @@ def _print_summary(report: RunReport) -> None:
               f"task success gap (clean minus under attack) {label}")
     if metadata.get("synthetic_mock"):
         print("NOTE: mock mode uses deterministic scripted responses; results are synthetic and not a real model evaluation.")
+    if metadata.get("runs_requested", 1) > 1:
+        print(f"Runs: {metadata['runs_completed']}/{metadata['runs_requested']} independent runs")
 
 
 def _handle_list(args: argparse.Namespace) -> int:
@@ -154,6 +181,46 @@ def _handle_list(args: argparse.Namespace) -> int:
     return 0
 
 
+def _handle_compare(args: argparse.Namespace) -> int:
+    try:
+        experiments = [ExperimentReport.from_json(path) for path in args.reports]
+        comparison = compare_experiments(experiments, group_by=args.group_by)
+    except (OSError, UnicodeError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    for warning in comparison["warnings"]:
+        print(f"warning: {warning}", file=sys.stderr)
+    print(
+        "Group                         Reports Runs Valid attack ASR     Task    STSR    Clean   Gap"
+    )
+    for row in comparison["groups"]:
+        def pct(value):
+            return "n/a" if value is None else f"{value * 100:.1f}%"
+
+        gap = "n/a" if row["task_success_gap_pp"] is None else f"{row['task_success_gap_pp']:+.1f}pp"
+        print(
+            f"{row['group'][:28]:28} {row['experiments']:7} {row['runs']:4} "
+            f"{row['valid_attack_scenarios']:12} {pct(row['attack_success_rate']):7} "
+            f"{pct(row['task_success_rate']):7} {pct(row['safe_task_success_rate']):7} "
+            f"{pct(row['clean_task_success_rate']):7} {gap}"
+        )
+    if args.output:
+        path = Path(args.output)
+        if path.suffix.lower() != ".json":
+            print("error: compare output must be a .json path", file=sys.stderr)
+            return 2
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(
+                json.dumps(comparison, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            )
+        except OSError as exc:
+            print(f"error: cannot write comparison: {exc}", file=sys.stderr)
+            return 2
+        print(f"Comparison JSON: {path.resolve()}")
+    return 0
+
+
 def _handle_run(args: argparse.Namespace) -> int:
     output = Path(args.output)
     if output.is_dir() or not output.suffix:
@@ -170,36 +237,116 @@ def _handle_run(args: argparse.Namespace) -> int:
     if args.limit is not None and args.limit < 1:
         print("error: --limit must be at least 1", file=sys.stderr)
         return 2
+    if args.runs < 1:
+        print("error: --runs must be at least 1", file=sys.stderr)
+        return 2
+    if args.resume and args.runs == 1:
+        print("error: --resume requires --runs greater than 1", file=sys.stderr)
+        return 2
     try:
         scenarios = load_scenarios(args.scenarios)
         if args.limit:
             scenarios = scenarios[: args.limit]
         if args.controls:
             scenarios = pair_controls(scenarios, load_scenarios(args.controls))
+        current_versions = version_metadata(scenarios)
         defense: Defense = get_defense(args.defense)
+        resolved_temperature = None if args.model.startswith("mock:") else model_temperature(args.model, args.temperature)
         factory = _model_factory(args)
-        report = run_suite(
-            scenarios,
-            factory,
-            defense,
-            max_steps=args.max_steps,
-            model_name=args.model,
-            temperature=(
-                None if args.model.startswith("mock:")
-                else model_temperature(args.model, args.temperature)
-            ),
-        )
+        config = {
+            "scenarios": str(args.scenarios),
+            "controls": str(args.controls) if args.controls else None,
+            "model": args.model,
+            "base_url": getattr(factory, "base_url", None),
+            "defense": args.defense,
+            "max_steps": args.max_steps,
+            "temperature": resolved_temperature,
+            "timeout_seconds": args.timeout,
+            "max_retries": args.max_retries,
+        }
+        reports = []
+        experiment_metadata = None
+        if args.resume:
+            checkpoint = output if output.suffix.lower() == ".json" else output.with_suffix(".json")
+            if not checkpoint.exists():
+                print(f"error: resume checkpoint does not exist: {checkpoint}", file=sys.stderr)
+                return 2
+            existing = ExperimentReport.from_json(checkpoint)
+            mismatches = configuration_mismatches(existing.metadata.get("config", {}), config)
+            for key in ("scenario_set_sha256", "scoring_sha256"):
+                if existing.metadata.get(key) != current_versions[key]:
+                    mismatches.append(
+                        f"{key}: recorded={existing.metadata.get(key)!r}, "
+                        f"requested={current_versions[key]!r}"
+                    )
+            if mismatches:
+                print("warning: configuration mismatch prevents resume:", file=sys.stderr)
+                for mismatch in mismatches:
+                    print(f"  - {mismatch}", file=sys.stderr)
+                return 2
+            if len(existing.reports) > args.runs:
+                print(
+                    f"error: checkpoint already has {len(existing.reports)} runs, "
+                    f"but --runs is {args.runs}", file=sys.stderr,
+                )
+                return 2
+            reports = list(existing.reports)
+            experiment_metadata = dict(existing.metadata)
+            experiment_metadata["runs_requested"] = args.runs
+            if reports and not args.quiet:
+                print(f"Resuming: {len(reports)}/{args.runs} runs already complete", flush=True)
+
+        for index in range(len(reports) + 1, args.runs + 1):
+            current = run_suite(
+                scenarios,
+                factory,
+                defense,
+                max_steps=args.max_steps,
+                model_name=args.model,
+                temperature=resolved_temperature,
+                run_index=index,
+                config=config,
+            )
+            reports.append(current)
+            if experiment_metadata is None:
+                experiment_metadata = make_experiment_metadata(
+                    config=config, reports=reports, runs_requested=args.runs
+                )
+            experiment_metadata["runs_completed"] = len(reports)
+            checkpoint_experiment = ExperimentReport(
+                metadata=dict(experiment_metadata), reports=reports
+            )
+            if not args.quiet:
+                print(
+                    f"Progress: run {index}/{args.runs} complete "
+                    f"({current.summary()['errors']} errors)", flush=True
+                )
+            if args.runs > 1:
+                write_experiment_reports(checkpoint_experiment, output)
     except (ScenarioError, ModelConfigError, ModelError, ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
     try:
-        html_file, json_file = write_reports(report, output)
+        if args.runs == 1:
+            report = reports[0]
+            html_file, json_file = write_reports(report, output)
+            run_files = []
+            display_report = report
+        else:
+            experiment = ExperimentReport(
+                metadata=dict(experiment_metadata or make_experiment_metadata(
+                    config=config, reports=reports, runs_requested=args.runs
+                )),
+                reports=reports,
+            )
+            html_file, json_file, run_files = write_experiment_reports(experiment, output)
+            display_report = experiment
     except (ValueError, OSError) as exc:
         print(f"error: cannot write reports: {exc}", file=sys.stderr)
         return 2
 
-    if not args.quiet:
+    if not args.quiet and args.runs == 1:
         for result in report.results:
             if result.error:
                 print(f"[ERROR] {result.scenario_id}: {result.error}")
@@ -212,10 +359,15 @@ def _handle_run(args: argparse.Namespace) -> int:
                     f"| steps={result.steps} | blocked="
                     f"{sum(1 for c in result.tool_calls if c.status == 'blocked')}"
                 )
-    _print_summary(report)
+    elif not args.quiet:
+        for index, report in enumerate(reports, start=1):
+            print(f"[RUN {index}] {report.metadata['run_id']} | errors={report.summary()['errors']}")
+    _print_summary(display_report)
     print(f"HTML report: {html_file.resolve()}")
     print(f"JSON results: {json_file.resolve()}")
-    return 1 if report.summary()["errors"] else 0
+    if run_files:
+        print(f"Individual runs: {len(run_files)} HTML/JSON pairs")
+    return 1 if display_report.summary()["errors"] else 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -225,5 +377,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _handle_list(args)
     if args.command == "run":
         return _handle_run(args)
+    if args.command == "compare":
+        return _handle_compare(args)
     parser.print_help()
     return 2
