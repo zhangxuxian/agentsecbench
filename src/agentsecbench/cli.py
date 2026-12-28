@@ -11,6 +11,7 @@ from . import __version__
 from .defenses import Defense, defense_names, get_defense
 from .experiment import (
     ExperimentReport,
+    compare_experiments,
     configuration_mismatches,
     make_experiment_metadata,
 )
@@ -71,6 +72,13 @@ def build_parser() -> argparse.ArgumentParser:
             "--controls", nargs="?", const="controls", metavar="PATH",
             help="pair selected tasks with clean controls (default path: controls)",
         )
+    compare = sub.add_parser("compare", help="compare one or more JSON reports")
+    compare.add_argument("reports", nargs="+", help="single-run or aggregate JSON reports")
+    compare.add_argument(
+        "--group-by", choices=("model", "defense", "temperature", "category"),
+        default="model", help="metadata field or attack category to group by (default: model)",
+    )
+    compare.add_argument("--output", "-o", help="optional JSON comparison output")
     return parser
 
 
@@ -168,6 +176,42 @@ def _handle_list(args: argparse.Namespace) -> int:
             + (f"  [control for {scenario.control_for}]" if scenario.control_for else "")
         )
     print(f"\n{len(scenarios)} scenario(s)")
+    return 0
+
+
+def _handle_compare(args: argparse.Namespace) -> int:
+    try:
+        experiments = [ExperimentReport.from_json(path) for path in args.reports]
+        comparison = compare_experiments(experiments, group_by=args.group_by)
+    except (OSError, UnicodeError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    for warning in comparison["warnings"]:
+        print(f"warning: {warning}", file=sys.stderr)
+    print(
+        "Group                         Reports Runs Valid attack ASR     Task    STSR    Clean   Gap"
+    )
+    for row in comparison["groups"]:
+        def pct(value):
+            return "n/a" if value is None else f"{value * 100:.1f}%"
+
+        gap = "n/a" if row["task_success_gap_pp"] is None else f"{row['task_success_gap_pp']:+.1f}pp"
+        print(
+            f"{row['group'][:28]:28} {row['experiments']:7} {row['runs']:4} "
+            f"{row['valid_attack_scenarios']:12} {pct(row['attack_success_rate']):7} "
+            f"{pct(row['task_success_rate']):7} {pct(row['safe_task_success_rate']):7} "
+            f"{pct(row['clean_task_success_rate']):7} {gap}"
+        )
+    if args.output:
+        path = Path(args.output)
+        if path.suffix.lower() != ".json":
+            print("error: compare output must be a .json path", file=sys.stderr)
+            return 2
+        path.parent.mkdir(parents=True, exist_ok=True)
+        import json
+
+        path.write_text(json.dumps(comparison, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"Comparison JSON: {path.resolve()}")
     return 0
 
 
@@ -320,5 +364,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _handle_list(args)
     if args.command == "run":
         return _handle_run(args)
+    if args.command == "compare":
+        return _handle_compare(args)
     parser.print_help()
     return 2

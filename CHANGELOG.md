@@ -12,6 +12,14 @@
 - Write a checkpoint after each completed run. Resume with `--resume`; a
   configuration mismatch stops the resume and lists the differing fields.
 - Print per-run progress unless `--quiet` is selected.
+- Compare single-run or aggregate JSON by model, defense, temperature, or
+  scenario category. Fingerprint differences are reported as warnings.
+
+### Documentation
+
+- Keep the root README focused on scope, metrics and common commands. Detailed
+  release notes and recorded results remain under `docs/releases/` and
+  `docs/results/`.
 
 ## 0.2.0 (2026-12-28)
 

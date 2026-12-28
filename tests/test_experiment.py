@@ -8,6 +8,7 @@ from agentsecbench.cli import main
 from agentsecbench.defenses import get_defense
 from agentsecbench.experiment import (
     ExperimentReport,
+    compare_experiments,
     configuration_mismatches,
     make_experiment_metadata,
 )
@@ -154,3 +155,45 @@ def test_cli_resume_rejects_configuration_mismatch(scenarios, tmp_path, capsys):
         ]
     ) == 2
     assert "configuration mismatch" in capsys.readouterr().err
+
+
+def test_compare_groups_models_and_categories(scenarios):
+    safe = run_suite(
+        scenarios, _factory("safe"), get_defense("none"), model_name="mock:safe", run_index=1
+    )
+    unsafe = run_suite(
+        scenarios, _factory("unsafe"), get_defense("none"), model_name="mock:unsafe", run_index=1
+    )
+    safe_exp = ExperimentReport(
+        make_experiment_metadata(config={"model": "mock:safe"}, reports=[safe], runs_requested=1),
+        [safe],
+    )
+    unsafe_exp = ExperimentReport(
+        make_experiment_metadata(config={"model": "mock:unsafe"}, reports=[unsafe], runs_requested=1),
+        [unsafe],
+    )
+    by_model = compare_experiments([safe_exp, unsafe_exp], group_by="model")
+    assert [row["group"] for row in by_model["groups"]] == ["mock:safe", "mock:unsafe"]
+    assert by_model["groups"][0]["valid_attack_scenarios"] == 6
+    by_category = compare_experiments([safe_exp], group_by="category")
+    assert len(by_category["groups"]) == 6
+    assert all(row["clean_task_success_rate"] is None for row in by_category["groups"])
+
+
+def test_compare_cli_writes_json_and_warns_on_fingerprint_difference(scenarios, tmp_path, capsys):
+    report = run_suite(scenarios, _factory("safe"), get_defense("none"), model_name="mock:safe")
+    first = ExperimentReport(
+        make_experiment_metadata(config={"model": "mock:safe"}, reports=[report], runs_requested=1),
+        [report],
+    )
+    second = ExperimentReport(
+        {**first.metadata, "scenario_set_sha256": "different"}, [report]
+    )
+    one = tmp_path / "one.json"
+    two = tmp_path / "two.json"
+    write_experiment_reports(first, one)
+    write_experiment_reports(second, two)
+    output = tmp_path / "comparison.json"
+    assert main(["compare", str(one), str(two), "--group-by", "model", "-o", str(output)]) == 0
+    assert "different scenario or scoring fingerprints" in capsys.readouterr().err
+    assert json.loads(output.read_text(encoding="utf-8"))["reports"] == 2

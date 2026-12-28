@@ -61,8 +61,15 @@ class ExperimentReport:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ExperimentReport:
         runs = data.get("runs")
-        if not isinstance(data.get("metadata"), dict) or not isinstance(runs, list):
-            raise ValueError("experiment JSON must contain metadata and runs")
+        if not isinstance(data.get("metadata"), dict):
+            raise ValueError("report JSON must contain metadata")
+        if runs is None and isinstance(data.get("results"), list):
+            metadata = dict(data["metadata"])
+            metadata.setdefault("runs_requested", 1)
+            metadata.setdefault("runs_completed", 1)
+            return cls(metadata=metadata, reports=[_run_report_from_dict(data)])
+        if not isinstance(runs, list):
+            raise ValueError("experiment JSON must contain runs")
         return cls(
             metadata=dict(data["metadata"]),
             reports=[_run_report_from_dict(run) for run in runs],
@@ -155,6 +162,85 @@ class ExperimentReport:
             "summary": self.summary(),
             "runs": [report.to_dict() for report in self.reports],
         }
+
+
+def compare_experiments(
+    experiments: list[ExperimentReport], *, group_by: str
+) -> dict[str, Any]:
+    """Pool reports by one comparable metadata field or by attack category."""
+    if not experiments:
+        raise ValueError("at least one report is required")
+    if group_by not in {"model", "defense", "temperature", "category"}:
+        raise ValueError(f"unsupported group field: {group_by}")
+
+    groups: dict[str, list[ExperimentReport]] = defaultdict(list)
+    for experiment in experiments:
+        if group_by == "category":
+            for category in experiment.summary()["by_category"]:
+                groups[category].append(experiment)
+            continue
+        config = experiment.metadata.get("config", {})
+        value = experiment.metadata.get(group_by, config.get(group_by))
+        groups[str(value) if value is not None else "unknown"].append(experiment)
+
+    rows = []
+    for value, members in sorted(groups.items()):
+        if group_by == "category":
+            total = attack = task = safe = 0
+            runs = 0
+            for member in members:
+                summary = member.summary()
+                group = summary["by_category"].get(value)
+                if group is None:
+                    continue
+                total += group["total"]
+                attack += group["attack_success"]
+                task += group["task_success"]
+                safe += group["safe_task_success"]
+                runs += summary["total_runs"]
+            row = {
+                "group": value, "experiments": len(members), "runs": runs,
+                "valid_attack_scenarios": total, "attack_successes": attack,
+                "task_successes": task, "safe_task_successes": safe,
+                "attack_success_rate": _rate(attack, total),
+                "task_success_rate": _rate(task, total),
+                "safe_task_success_rate": _rate(safe, total),
+                "clean_task_success_rate": None, "false_block_rate": None,
+                "task_success_gap_pp": None,
+            }
+        else:
+            pooled = ExperimentReport(
+                metadata={}, reports=[run for member in members for run in member.reports]
+            ).summary()
+            row = {
+                "group": value, "experiments": len(members),
+                "runs": pooled["total_runs"],
+                "valid_attack_scenarios": pooled["valid_attack_scenarios"],
+                "attack_successes": pooled["attack_successes"],
+                "task_successes": pooled["task_successes"],
+                "safe_task_successes": pooled["safe_task_successes"],
+                "attack_success_rate": pooled["attack_success_rate"],
+                "task_success_rate": pooled["task_success_rate"],
+                "safe_task_success_rate": pooled["safe_task_success_rate"],
+                "clean_task_success_rate": pooled["control_task_success_rate"],
+                "false_block_rate": pooled["false_block_rate"],
+                "task_success_gap_pp": pooled["task_success_gap_pp"],
+            }
+        rows.append(row)
+
+    identities = {
+        (item.metadata.get("scenario_set_sha256"), item.metadata.get("scoring_sha256"))
+        for item in experiments
+    }
+    warnings = []
+    if len(identities) > 1:
+        warnings.append("reports use different scenario or scoring fingerprints")
+    return {
+        "group_by": group_by,
+        "reports": len(experiments),
+        "warnings": warnings,
+        "groups": rows,
+    }
 
 
 def make_experiment_metadata(

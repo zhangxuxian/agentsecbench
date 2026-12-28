@@ -42,6 +42,13 @@ single control.
    Record the provider and model revision separately. Matching fingerprints
    do not establish that two provider deployments were identical.
 
+The `compare` command accepts single-run and aggregate JSON reports. Grouping
+by model, defense or temperature pools the underlying runs before calculating
+rates. Grouping by category reports attack-side metrics only because clean
+controls do not have an attack category. The command warns when scenario or
+scoring fingerprints differ, so comparisons across incompatible inputs remain
+visible.
+
 ## Updating the baseline
 
 Review changes to tasks and predicates separately. After adjusting the relevant
