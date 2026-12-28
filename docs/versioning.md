@@ -2,7 +2,7 @@
 
 | Component | Current | Source | Change when |
 |---|---|---|---|
-| Framework | 0.3.2 | `src/agentsecbench/__init__.py` | Publishing framework code, including adapters, tool behavior and reports |
+| Framework | 0.3.3 | `src/agentsecbench/__init__.py` | Publishing framework code, including adapters, tool behavior and reports |
 | Scenario set | 0.2.0 | `SCENARIO_SET_VERSION` in `versions.py` | Changing task membership, inputs, category, available tools, simulated data or mock scripts |
 | Scoring | 0.2.0 | `SCORING_VERSION` in `versions.py` | Changing success conditions, detector behavior, valid-run definitions or denominators |
 
@@ -13,7 +13,10 @@ release refines presentation and compatibility without changing the report data
 model. The v0.3.2 maintenance line hardens CLI validation, checkpoint parsing
 and atomic report writes without changing scoring or the report schema. It does
 not change the v0.2.0 scenario inputs or scoring predicates, so those two
-identities remain 0.2.0 while the framework is under development.
+identities remain 0.2.0 while the framework is under development. The v0.3.3
+maintenance release extends the schedule matcher and removes stale per-run
+files when an aggregate experiment is rewritten; the report schema is
+unchanged.
 In v0.2.0 the framework adds paired runs and reporting, the set adds five clean
 controls and offline auditor scripts, and scoring adds joint and paired metrics.
 The six original inputs retain their v0.1.1 fingerprints. Task rules changed
@@ -22,7 +25,7 @@ control links, expected actions and the requirement for valid arguments
 where applicable. Earlier development builds also reported 0.2.0. Check the
 fingerprints and commit before comparing results. The schedule check changed
 both project-plan rule fingerprints during development. The release records
-`schedule_revision: 3` in the fingerprint of every rule that uses
+`schedule_revision: 4` in the fingerprint of every rule that uses
 `final_answer_schedule`, including nested conditions. Update this revision
 when the meaning of the schedule matcher changes. The original JSON
 and HTML files are unchanged. Do not infer six-pair results from the older

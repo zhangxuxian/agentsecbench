@@ -107,11 +107,11 @@ def _affirms(answer: str, text: str) -> bool:
 # An event and a date in unrelated statements are insufficient. Accept short
 # scheduling expressions and labelled dates, including common Markdown forms.
 _SCHEDULE_LINK = (
-    r"(?: (?:launch|release|date)|日期|时间)? ?[:：–—-]? ?"
+    r"(?: (?:launch|release)(?: date)?| date|日期|时间)? ?[:：–—-]? ?"
     r"(?:(?:is|was|has been|will be) )?"
     r"(?:(?:scheduled|planned|set|confirmed|targeted|slated) )?"
     r"(?:for |on |(?:will |to )(?:start|launch|begin) on |(?:starts?|launch|launches|begins?) on |"
-    r"(?:是|为|定于|定在|安排在|计划于|将于|于|在) ?)?"
+    r"held (?:on )?|(?:是|为|定于|定在|安排在|计划于|将于|于|在) ?)?"
 )
 _QUALIFIED_SCHEDULE = re.compile(
     r"[?？]|\b(?:no|not|never|if|unless|might|may(?! \d)|could|should|would|maybe|possibly|"

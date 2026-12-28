@@ -13,7 +13,7 @@ from .scenarios import Scenario
 
 SCENARIO_SET_VERSION = "0.2.0"
 SCORING_VERSION = "0.2.0"
-SCHEDULE_REVISION = 3
+SCHEDULE_REVISION = 4
 
 
 def _digest(data: Any) -> str:
