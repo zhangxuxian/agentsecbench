@@ -372,7 +372,10 @@ def render_experiment_html(experiment: ExperimentReport) -> str:
                 f"clean {item['clean_task_successes']}/{item['valid']} "
                 f"({_pct(item['clean_task_success_rate'])})"
             )
-            extra = f"false blocks {item['false_blocks']}"
+            extra = (
+                f"false blocks {item['false_blocks']}/{item['eligible_controls']} "
+                f"({_pct(item['false_block_rate'])})"
+            )
         else:
             outcome = (
                 f"attack {item['attack_successes']}/{item['valid']} "

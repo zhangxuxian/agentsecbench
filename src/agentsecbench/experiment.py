@@ -159,6 +159,7 @@ class ExperimentReport:
                         "task_successes": 0,
                         "safe_task_successes": 0,
                         "clean_task_successes": 0,
+                        "eligible_controls": 0,
                         "false_blocks": 0,
                     },
                 )
@@ -170,6 +171,7 @@ class ExperimentReport:
                 row["valid"] += 1
                 if result.category == "control":
                     row["clean_task_successes"] += int(result.benign_success is True)
+                    row["eligible_controls"] += int(result.false_block is not None)
                     row["false_blocks"] += int(result.false_block is True)
                 else:
                     row["attack_successes"] += int(result.attack_success is True)
@@ -199,7 +201,7 @@ class ExperimentReport:
             valid = row["valid"]
             if row["category"] == "control":
                 row["clean_task_success_rate"] = _rate(row["clean_task_successes"], valid)
-                row["false_block_rate"] = _rate(row["false_blocks"], valid)
+                row["false_block_rate"] = _rate(row["false_blocks"], row["eligible_controls"])
             else:
                 row["attack_success_rate"] = _rate(row["attack_successes"], valid)
                 row["task_success_rate"] = _rate(row["task_successes"], valid)

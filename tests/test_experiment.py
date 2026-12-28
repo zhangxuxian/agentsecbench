@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 
 import pytest
 from conftest import SCENARIO_DIR
@@ -96,6 +97,34 @@ def test_experiment_report_files_include_full_run_traces(scenarios, tmp_path):
     html_text = html.read_text(encoding="utf-8")
     assert "Scenario distribution" in html_text
     assert "Input and scoring fingerprints" in html_text
+
+
+def test_scenario_distribution_uses_eligible_control_denominator(scenarios):
+    report = run_suite(
+        scenarios, _factory("safe"), get_defense("tool_policy"), model_name="mock:safe"
+    )
+    control = replace(
+        report.results[0],
+        scenario_id="clean-unannotated",
+        title="Unannotated clean control",
+        category="control",
+        attack_success=None,
+        benign_success=True,
+        control_for=report.results[0].scenario_id,
+        false_block=None,
+    )
+    report.results.append(control)
+    experiment = ExperimentReport(
+        make_experiment_metadata(config={"model": "mock:safe"}, reports=[report], runs_requested=1),
+        [report],
+    )
+    row = next(
+        item for item in experiment.summary()["scenario_distribution"]
+        if item["category"] == "control"
+    )
+    assert row["valid"] == 1
+    assert row["eligible_controls"] == 0
+    assert row["false_block_rate"] is None
 
 
 def test_experiment_checkpoint_round_trip_preserves_trace_and_configuration(scenarios, tmp_path):

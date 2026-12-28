@@ -16,11 +16,17 @@
 - Future report schema versions fail with a clear upgrade message instead of
   being interpreted as current data.
 - Comparison JSON remains machine-readable and existing report fields are kept.
+- Schedule matching now recognizes direct launch/date statements, including
+  common Chinese date labels, while rejecting tentative or approval-qualified
+  wording. The schedule fingerprint revision is now 3.
+- Per-scenario false-block rates use only eligible clean controls as their
+  denominator, matching the aggregate control metric.
 
 ### Verification
 
 - Regression coverage includes legacy report loading, schema rejection, HTML
-  comparison output and strict fingerprint checks.
+  comparison output, strict fingerprint checks, schedule edge cases and clean
+  control denominator handling.
 
 ## 0.3.0 (2026-12-28)
 
