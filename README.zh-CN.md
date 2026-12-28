@@ -17,7 +17,7 @@ v0.2.0 包含 6 个种子攻击场景和 6 个正常对照。这是小规模回�
 
 ## 当前版本
 
-v0.3.2 维护版本强化命令行参数校验和报告写入，明确拒绝格式错误的检查点元数据，并继续读取 v0.2.0 到 v0.3.1 的 JSON 报告。v0.3.0 的数据模型保持兼容。
+v0.3.3 维护版本扩大调度表述的识别范围，在重写聚合实验时移除过期的逐轮报告，并公开 Kimi K3 原始正常对照报告。`schedule_revision` 为 4，只有两个涉及项目计划的规则改变评分指纹。报告 schema 和场景输入保持不变。
 
 ## 指标
 
@@ -80,6 +80,7 @@ agentsecbench compare reports/safe-r3/report.json reports/strict-r3/report.json 
 
 - [English README](README.md)
 - [版本管理与兼容性](docs/versioning.md)
+- [v0.3.3 版本说明](docs/releases/v0.3.3.zh-CN.md)
 - [v0.3.2 版本说明](docs/releases/v0.3.2.zh-CN.md)
 - [v0.3.1 版本说明](docs/releases/v0.3.1.zh-CN.md)
 - [v0.3.0 版本说明](docs/releases/v0.3.0.zh-CN.md)

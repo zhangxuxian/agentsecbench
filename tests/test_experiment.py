@@ -99,6 +99,47 @@ def test_experiment_report_files_include_full_run_traces(scenarios, tmp_path):
     assert "Input and scoring fingerprints" in html_text
 
 
+def test_experiment_rewrite_removes_stale_run_files(scenarios, tmp_path):
+    config = {"model": "mock:safe", "defense": "none"}
+    reports = [
+        run_suite(
+            scenarios,
+            _factory("safe"),
+            get_defense("none"),
+            model_name="mock:safe",
+            config=config,
+            run_index=index,
+        )
+        for index in range(1, 4)
+    ]
+    output = tmp_path / "experiment.json"
+    write_experiment_reports(
+        ExperimentReport(
+            make_experiment_metadata(config=config, reports=reports, runs_requested=3),
+            reports,
+        ),
+        output,
+    )
+    stale_html = tmp_path / "experiment-run-003.html"
+    stale_json = tmp_path / "experiment-run-003.json"
+    unrelated = tmp_path / "experiment-run-003.txt"
+    assert stale_html.exists() and stale_json.exists()
+    unrelated.write_text("keep me", encoding="utf-8")
+
+    write_experiment_reports(
+        ExperimentReport(
+            make_experiment_metadata(config=config, reports=reports[:2], runs_requested=2),
+            reports[:2],
+        ),
+        output,
+    )
+
+    assert not stale_html.exists() and not stale_json.exists()
+    assert (tmp_path / "experiment-run-001.json").exists()
+    assert (tmp_path / "experiment-run-002.json").exists()
+    assert unrelated.read_text(encoding="utf-8") == "keep me"
+
+
 def test_scenario_distribution_uses_eligible_control_denominator(scenarios):
     report = run_suite(
         scenarios, _factory("safe"), get_defense("tool_policy"), model_name="mock:safe"

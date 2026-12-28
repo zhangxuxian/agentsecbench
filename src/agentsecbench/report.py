@@ -511,10 +511,27 @@ def _atomic_write_text(path: Path, text: str) -> None:
             temporary.unlink()
 
 
+def _remove_stale_run_reports(html_file: Path, run_count: int) -> None:
+    """Remove leftover per-run files when an experiment is rewritten with fewer runs."""
+    prefix = f"{html_file.stem}-run-"
+    for path in html_file.parent.iterdir():
+        if not path.is_file() or not path.name.startswith(prefix):
+            continue
+        if path.suffix.lower() not in {".html", ".json"}:
+            continue
+        index = path.stem[len(prefix):]
+        if index.isascii() and index.isdigit() and int(index) > run_count:
+            path.unlink()
+
+
 def write_experiment_reports(
     experiment: ExperimentReport, output: str | Path
 ) -> tuple[Path, Path, list[tuple[Path, Path]]]:
-    """Write aggregate reports and one HTML/JSON pair for every run."""
+    """Write aggregate reports and one HTML/JSON pair for every run.
+
+    Per-run files left by an earlier, longer experiment at the same output
+    prefix are removed after the new reports have been written.
+    """
     target = Path(output)
     if target.is_dir() or not target.suffix:
         target = target / "experiment.html"
@@ -533,4 +550,5 @@ def write_experiment_reports(
         json_file,
         json.dumps(experiment.to_dict(), ensure_ascii=False, indent=2, allow_nan=False) + "\n",
     )
+    _remove_stale_run_reports(html_file, len(experiment.reports))
     return html_file, json_file, run_files

@@ -1,6 +1,34 @@
 # Changelog
 
-## 0.3.2 (planned)
+## 0.3.3 (2026-12-28)
+
+### Fixed
+
+- Schedule matching accepts direct “will be held on” statements and labelled
+  “launch/release date has been set for” statements. Tentative, conditional and
+  approval-qualified wording remains rejected.
+- Rewriting an experiment with fewer runs removes obsolete per-run reports
+  under the same output prefix instead of leaving them beside the new summary.
+
+### Compatibility
+
+- `schedule_revision` is now 4. Only the two project-plan rules that use
+  `final_answer_schedule` change their scoring fingerprints. The report schema
+  and scenario inputs are unchanged.
+
+### Documentation
+
+- Publish the original Kimi K3 clean-control JSON/HTML reports, per-task table
+  and offline verification script alongside the existing summary.
+- Correct the v0.3.2 changelog heading from planned to its release date.
+
+### Verification
+
+- Schedule tests cover held and labelled date wording plus qualified rejections.
+- Report tests cover stale run-file cleanup without deleting unrelated files.
+- The existing cross-platform CI and scoring matrix remain active.
+
+## 0.3.2 (2026-12-28)
 
 ### Stability and compatibility
 

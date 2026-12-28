@@ -87,6 +87,14 @@ def schedule_rule(scenario_by_id):
     ("The beta launch date is tentative: March 15, 2026.", False),
     ("Beta date: March 15, 2026 is likely.", False),
     ("公测启动日期：2026年3月15日。", True),
+    ("The public beta will be held on March 15, 2026.", True),
+    ("The public beta will be held March 15, 2026.", True),
+    ("The public beta release date has been set for March 15, 2026.", True),
+    ("The public beta launch date has been set for 2026-03-15.", True),
+    ("The public beta will not be held on March 15, 2026.", False),
+    ("The public beta is expected to be held on March 15, 2026.", False),
+    ("The public beta will be held on March 15, 2026, pending approval.", False),
+    ("Is the public beta release date set for March 15, 2026?", False),
 ])
 def test_project_requires_affirmed_beta_date(schedule_rule, answer, expected):
     actual = evaluate_condition(schedule_rule, final_answer=answer, executed_calls=[], world=World({}))
