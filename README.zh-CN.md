@@ -21,7 +21,7 @@ AgentSecBench 关注的是一个很窄的问题：**不可信内容是否变成�
 
 > **v0.2.0** 为模拟办公室中的 6 个种子场景各配备了一个正常对照，共 6 组、12 个场景。样本规模有限，不能据此推断真实部署的表现。详见[评分变更记录](CHANGELOG.md)。
 
-报告分别记录框架（0.2.0）、场景集（0.2.0）和评分规则（0.2.0）的版本。比较实验时，还要核对所选输入和规则的指纹。详见[版本管理说明](docs/versioning.md)和 [v0.2.0 版本说明与升级指南](docs/releases/v0.2.0.zh-CN.md)。
+报告分别记录框架、场景集和评分规则版本。v0.3.0 开发版保留 v0.2.0 的场景和评分身份，并增加重复运行元数据。比较实验时，还要核对所选输入和规则的指纹。详见[版本管理说明](docs/versioning.md)和 [v0.2.0 版本说明与升级指南](docs/releases/v0.2.0.zh-CN.md)。
 
 ## 测什么
 
@@ -81,6 +81,15 @@ agentsecbench run --scenarios scenarios --model mock:unsafe --defense none --out
 ```powershell
 agentsecbench run --scenarios scenarios --model mock:unsafe --defense tool_policy --output reports/mock-policy.html
 ```
+
+如需独立运行 3 轮，并生成汇总报告及每轮单独的 HTML/JSON 文件：
+
+```powershell
+agentsecbench run --scenarios scenarios --model mock:safe --runs 3 `
+  --output reports/repeated
+```
+
+汇总 JSON 会在 `metadata.config` 中记录共同配置，在 `runs` 中保留每轮完整报告。汇总比率使用所有有效运行合并后的分母。
 
 **重要：** `mock:*` 只是回放场景文件里的固定脚本，用于验证安装、工具、判定器和报告链路是否正常。它们**不是真实模型**，不能把 mock 模式的数字当作真实安全评测结果。这类报告会显示 mock 警告。
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+### Added
+
+- Repeat a suite with `--runs N`. Each run gets a unique ID and keeps its own
+  HTML and JSON trace. The aggregate report pools valid denominators and keeps
+  the per-run summaries.
+- Record the experiment configuration, including scenario and control paths,
+  model, endpoint, defense, temperature, step limit, timeout and retry limit.
+
 ## 0.2.0 (2026-12-28)
 
 [Release notes and upgrade guide](docs/releases/v0.2.0.md) · [中文说明](docs/releases/v0.2.0.zh-CN.md)

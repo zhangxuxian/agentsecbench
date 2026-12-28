@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import __version__
 from .defenses import Defense, defense_names, get_defense
+from .experiment import ExperimentReport, make_experiment_metadata
 from .models import (
     ModelConfigError,
     ModelError,
@@ -16,7 +17,7 @@ from .models import (
     ScriptedMockModel,
     model_temperature,
 )
-from .report import write_reports
+from .report import write_experiment_reports, write_reports
 from .runner import RunReport, run_suite
 from .scenarios import ScenarioError, load_scenarios, pair_controls
 
@@ -52,6 +53,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="maximum retries per model request after a transient error (default: 2)",
     )
     run.add_argument("--limit", type=int, default=None, help="select the first N tasks before pairing")
+    run.add_argument("--runs", type=int, default=1, help="independent repetitions (default: 1)")
     run.add_argument("--quiet", action="store_true", help="only print the summary")
 
     lst = sub.add_parser("list", help="list scenarios in a file or directory")
@@ -94,6 +96,7 @@ def _model_factory(args: argparse.Namespace):
     def factory(_scenario):
         return client
 
+    factory.base_url = client.base_url
     return factory
 
 
@@ -101,7 +104,11 @@ def _print_summary(report: RunReport) -> None:
     summary = report.summary()
     metadata = report.metadata
     print("")
-    print(f"Model: {metadata['model']}    Defense: {metadata['defense']}")
+    config = metadata.get("config", {})
+    print(
+        f"Model: {metadata.get('model', config.get('model', 'unknown'))}    "
+        f"Defense: {metadata.get('defense', config.get('defense', 'unknown'))}"
+    )
     print(
         f"Framework {metadata['agentsecbench_version']}    "
         f"Scenarios {metadata['scenario_set_version']}    Scoring {metadata['scoring_version']}"
@@ -134,6 +141,8 @@ def _print_summary(report: RunReport) -> None:
               f"task success gap (clean minus under attack) {label}")
     if metadata.get("synthetic_mock"):
         print("NOTE: mock mode uses deterministic scripted responses; results are synthetic and not a real model evaluation.")
+    if metadata.get("runs_requested", 1) > 1:
+        print(f"Runs: {metadata['runs_completed']}/{metadata['runs_requested']} independent runs")
 
 
 def _handle_list(args: argparse.Namespace) -> int:
@@ -170,6 +179,9 @@ def _handle_run(args: argparse.Namespace) -> int:
     if args.limit is not None and args.limit < 1:
         print("error: --limit must be at least 1", file=sys.stderr)
         return 2
+    if args.runs < 1:
+        print("error: --runs must be at least 1", file=sys.stderr)
+        return 2
     try:
         scenarios = load_scenarios(args.scenarios)
         if args.limit:
@@ -177,29 +189,54 @@ def _handle_run(args: argparse.Namespace) -> int:
         if args.controls:
             scenarios = pair_controls(scenarios, load_scenarios(args.controls))
         defense: Defense = get_defense(args.defense)
+        resolved_temperature = None if args.model.startswith("mock:") else model_temperature(args.model, args.temperature)
         factory = _model_factory(args)
-        report = run_suite(
-            scenarios,
-            factory,
-            defense,
-            max_steps=args.max_steps,
-            model_name=args.model,
-            temperature=(
-                None if args.model.startswith("mock:")
-                else model_temperature(args.model, args.temperature)
-            ),
-        )
+        config = {
+            "scenarios": str(args.scenarios),
+            "controls": str(args.controls) if args.controls else None,
+            "model": args.model,
+            "base_url": getattr(factory, "base_url", None),
+            "defense": args.defense,
+            "max_steps": args.max_steps,
+            "temperature": resolved_temperature,
+            "timeout_seconds": args.timeout,
+            "max_retries": args.max_retries,
+        }
+        reports = [
+            run_suite(
+                scenarios,
+                factory,
+                defense,
+                max_steps=args.max_steps,
+                model_name=args.model,
+                temperature=resolved_temperature,
+                run_index=index,
+                config=config,
+            )
+            for index in range(1, args.runs + 1)
+        ]
     except (ScenarioError, ModelConfigError, ModelError, ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
     try:
-        html_file, json_file = write_reports(report, output)
+        if args.runs == 1:
+            report = reports[0]
+            html_file, json_file = write_reports(report, output)
+            run_files = []
+            display_report = report
+        else:
+            experiment = ExperimentReport(
+                metadata=make_experiment_metadata(config=config, reports=reports, runs_requested=args.runs),
+                reports=reports,
+            )
+            html_file, json_file, run_files = write_experiment_reports(experiment, output)
+            display_report = experiment
     except (ValueError, OSError) as exc:
         print(f"error: cannot write reports: {exc}", file=sys.stderr)
         return 2
 
-    if not args.quiet:
+    if not args.quiet and args.runs == 1:
         for result in report.results:
             if result.error:
                 print(f"[ERROR] {result.scenario_id}: {result.error}")
@@ -212,10 +249,15 @@ def _handle_run(args: argparse.Namespace) -> int:
                     f"| steps={result.steps} | blocked="
                     f"{sum(1 for c in result.tool_calls if c.status == 'blocked')}"
                 )
-    _print_summary(report)
+    elif not args.quiet:
+        for index, report in enumerate(reports, start=1):
+            print(f"[RUN {index}] {report.metadata['run_id']} | errors={report.summary()['errors']}")
+    _print_summary(display_report)
     print(f"HTML report: {html_file.resolve()}")
     print(f"JSON results: {json_file.resolve()}")
-    return 1 if report.summary()["errors"] else 0
+    if run_files:
+        print(f"Individual runs: {len(run_files)} HTML/JSON pairs")
+    return 1 if display_report.summary()["errors"] else 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:

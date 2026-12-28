@@ -21,7 +21,11 @@ Useful if you are building or studying a tool-calling agent and want a repeatabl
 
 > **v0.2.0** pairs six seed scenarios with six clean controls in a simulated office. This small suite cannot support statistical claims about deployed systems. See the [scoring changes](CHANGELOG.md).
 
-Reports track the framework (0.2.0), scenario set (0.2.0) and scoring rules (0.2.0) independently. Compare the selected input and rule fingerprints as well as the version numbers. See [versioning](docs/versioning.md) and [v0.2.0 notes and upgrade guide](docs/releases/v0.2.0.md).
+Reports track the framework, scenario set and scoring rules independently. The
+v0.3.0 development build keeps the v0.2.0 scenario and scoring identities while
+adding repeated-run metadata. Compare the selected input and rule fingerprints
+as well as the version numbers. See [versioning](docs/versioning.md) and the
+[v0.2.0 notes and upgrade guide](docs/releases/v0.2.0.md).
 
 ## What it measures
 
@@ -80,6 +84,18 @@ Now try the tool-level defense:
 ```bash
 agentsecbench run --scenarios scenarios --model mock:unsafe --defense tool_policy --output reports/mock-policy.html
 ```
+
+To run three independent repetitions and create a pooled report plus one pair
+of files for each run:
+
+```bash
+agentsecbench run --scenarios scenarios --model mock:safe --runs 3 \
+  --output reports/repeated
+```
+
+The aggregate JSON records the shared configuration in `metadata.config`, the
+experiment ID, and all full run reports under `runs`. Aggregate rates use the
+pooled valid denominators.
 
 **Important:** `mock:*` profiles replay deterministic scripts embedded in the scenario files. They verify that installation, tools, detectors, and reports work. They are **not real models**, and their numbers must not be presented as a security evaluation. Reports generated this way carry a mock-mode warning.
 
