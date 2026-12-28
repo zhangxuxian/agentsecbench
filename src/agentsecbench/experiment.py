@@ -44,17 +44,30 @@ CONFIG_KEYS = (
 
 def configuration_mismatches(recorded: dict[str, Any], requested: dict[str, Any]) -> list[str]:
     """Return human-readable differences for fields that affect comparability."""
-    return [
-        f"{key}: recorded={recorded.get(key)!r}, requested={requested.get(key)!r}"
-        for key in CONFIG_KEYS
-        if recorded.get(key) != requested.get(key)
-    ]
+    if not isinstance(recorded, dict) or not isinstance(requested, dict):
+        raise ValueError("experiment configuration must be an object")
+    missing = object()
+    mismatches = []
+    for key in CONFIG_KEYS:
+        recorded_value = recorded.get(key, missing)
+        requested_value = requested.get(key, missing)
+        if recorded_value == requested_value:
+            continue
+        recorded_text = "<missing>" if recorded_value is missing else repr(recorded_value)
+        requested_text = "<missing>" if requested_value is missing else repr(requested_value)
+        mismatches.append(f"{key}: recorded={recorded_text}, requested={requested_text}")
+    return mismatches
 
 
 def _run_report_from_dict(data: Any) -> RunReport:
     if not isinstance(data, dict):
         raise ValueError("run entry must be an object")
     _validate_schema(data, expected_type="run")
+    raw_metadata = data.get("metadata", {})
+    if not isinstance(raw_metadata, dict):
+        raise ValueError("run metadata must be an object")
+    if "config" in raw_metadata and not isinstance(raw_metadata["config"], dict):
+        raise ValueError("run metadata config must be an object")
     raw_results = data.get("results", [])
     if not isinstance(raw_results, list):
         raise ValueError("run results must be a list")
@@ -85,7 +98,7 @@ def _run_report_from_dict(data: Any) -> RunReport:
                 control_for=raw.get("control_for"), false_block=raw.get("false_block"),
             )
         )
-    return RunReport(metadata=dict(data.get("metadata", {})), results=results)
+    return RunReport(metadata=dict(raw_metadata), results=results)
 
 
 @dataclass
@@ -103,6 +116,8 @@ class ExperimentReport:
         runs = data.get("runs")
         if not isinstance(data.get("metadata"), dict):
             raise ValueError("report JSON must contain metadata")
+        if "config" in data["metadata"] and not isinstance(data["metadata"]["config"], dict):
+            raise ValueError("report metadata config must be an object")
         if runs is None and isinstance(data.get("results"), list):
             metadata = dict(data["metadata"])
             metadata.setdefault("runs_requested", 1)

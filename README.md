@@ -17,7 +17,7 @@ The v0.2.0 suite contains six seed attack scenarios and six clean controls. This
 
 ## Current release
 
-The v0.3.1 release improves aggregate and comparison reports, adds strict fingerprint checks, and keeps older v0.2.0 and v0.3.0 JSON reports readable. The v0.3.0 data model remains compatible.
+The v0.3.2 maintenance line hardens CLI validation and report writes, rejects malformed checkpoint metadata clearly, and keeps older v0.2.0 through v0.3.1 JSON reports readable. The v0.3.0 data model remains compatible.
 
 ## Metrics
 
@@ -80,6 +80,7 @@ Use an explicit HTTPS endpoint for remote providers and keep API keys in environ
 
 - [Chinese README](README.zh-CN.md)
 - [Versioning and compatibility](docs/versioning.md)
+- [v0.3.2 release notes](docs/releases/v0.3.2.md)
 - [v0.3.1 release notes](docs/releases/v0.3.1.md)
 - [v0.3.0 release notes](docs/releases/v0.3.0.md)
 - [Release notes](docs/releases/)

@@ -148,6 +148,34 @@ def test_cli_rejects_zero_steps(tmp_path, capsys):
     assert "max-steps" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize(
+    ("option", "value", "message"),
+    [
+        ("--timeout", "0", "timeout"),
+        ("--timeout", "nan", "timeout"),
+        ("--temperature", "-1", "temperature"),
+        ("--temperature", "inf", "temperature"),
+    ],
+)
+def test_cli_rejects_non_finite_or_non_positive_numeric_options(
+    tmp_path, capsys, option, value, message
+):
+    code = main(
+        [
+            "run", "--scenarios", str(SCENARIO_DIR), "--model", "mock:safe",
+            option, value, "--output", str(tmp_path / "numeric.html"),
+        ]
+    )
+    assert code == 2
+    assert message in capsys.readouterr().err
+
+
+def test_report_writes_do_not_leave_temporary_files(scenarios, tmp_path):
+    report = run_suite(scenarios, _factory(scenarios, "safe"), get_defense("none"))
+    write_reports(report, tmp_path / "atomic.html")
+    assert not list(tmp_path.glob(".*.tmp"))
+
+
 def test_errors_are_excluded_from_rates():
     from agentsecbench.runner import RunReport, ScenarioResult
 

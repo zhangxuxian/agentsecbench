@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -251,6 +252,14 @@ def _handle_run(args: argparse.Namespace) -> int:
         return 2
     if args.max_retries < 0:
         print("error: --max-retries must be non-negative", file=sys.stderr)
+        return 2
+    if not math.isfinite(args.timeout) or args.timeout <= 0:
+        print("error: --timeout must be a finite number greater than 0", file=sys.stderr)
+        return 2
+    if args.temperature is not None and (
+        not math.isfinite(args.temperature) or args.temperature < 0
+    ):
+        print("error: --temperature must be a finite number at least 0", file=sys.stderr)
         return 2
     if args.limit is not None and args.limit < 1:
         print("error: --limit must be at least 1", file=sys.stderr)

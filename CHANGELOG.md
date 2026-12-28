@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.2 (planned)
+
+### Stability and compatibility
+
+- Reject non-finite or non-positive timeout and temperature values before a run
+  starts.
+- Treat missing checkpoint configuration fields as mismatches instead of
+  silently resuming with an incomparable setup.
+- Validate report metadata and configuration objects with readable errors.
+- Write HTML and JSON reports through same-directory temporary files so an
+  interrupted write cannot leave a truncated checkpoint.
+
+### Verification
+
+- Add regression coverage for numeric CLI validation, malformed metadata and
+  configuration, missing checkpoint fields and temporary-file cleanup.
+- Preserve the existing cross-platform CI, schedule checks and 1,800-combination
+  scoring matrix.
+
 ## 0.3.1 (2026-12-28)
 
 ### Added
@@ -52,11 +71,6 @@
 - Keep the root README focused on scope, metrics and common commands. Detailed
   release notes and recorded results remain under `docs/releases/` and
   `docs/results/`.
-
-## 0.3.1 (planned)
-
-The next patch release is reserved for report presentation refinements, command
-line ergonomics, and compatibility fixes that preserve the v0.3.0 data model.
 
 ## 0.2.0 (2026-12-28)
 
