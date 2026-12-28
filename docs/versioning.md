@@ -2,7 +2,7 @@
 
 | Component | Current | Source | Change when |
 |---|---|---|---|
-| Framework | 0.3.1 | `src/agentsecbench/__init__.py` | Publishing framework code, including adapters, tool behavior and reports |
+| Framework | 0.3.2 | `src/agentsecbench/__init__.py` | Publishing framework code, including adapters, tool behavior and reports |
 | Scenario set | 0.2.0 | `SCENARIO_SET_VERSION` in `versions.py` | Changing task membership, inputs, category, available tools, simulated data or mock scripts |
 | Scoring | 0.2.0 | `SCORING_VERSION` in `versions.py` | Changing success conditions, detector behavior, valid-run definitions or denominators |
 
@@ -10,7 +10,9 @@ The Python package reads its release number from the framework. A Git release ta
 identifies the complete snapshot. The other two numbers advance independently.
 The v0.3.0 release adds repeated-run storage and pooled summaries. The v0.3.1
 release refines presentation and compatibility without changing the report data
-model. It does not change the v0.2.0 scenario inputs or scoring predicates, so those two
+model. The v0.3.2 maintenance line hardens CLI validation, checkpoint parsing
+and atomic report writes without changing scoring or the report schema. It does
+not change the v0.2.0 scenario inputs or scoring predicates, so those two
 identities remain 0.2.0 while the framework is under development.
 In v0.2.0 the framework adds paired runs and reporting, the set adds five clean
 controls and offline auditor scripts, and scoring adds joint and paired metrics.

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import html
 import json
+import os
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -480,11 +482,33 @@ def write_reports(
             raise ValueError(f"Report path is a directory: {path}")
     html_text = render_html(report)
     json_text = json.dumps(report.to_dict(), ensure_ascii=False, indent=2, allow_nan=False)
-    html_file.parent.mkdir(parents=True, exist_ok=True)
-    json_file.parent.mkdir(parents=True, exist_ok=True)
-    html_file.write_text(html_text, encoding="utf-8")
-    json_file.write_text(json_text + "\n", encoding="utf-8")
+    _atomic_write_text(html_file, html_text)
+    _atomic_write_text(json_file, json_text + "\n")
     return html_file, json_file
+
+
+def _atomic_write_text(path: Path, text: str) -> None:
+    """Write a UTF-8 file through a same-directory temporary file.
+
+    A cancelled run must not leave a truncated report that can later be used as
+    a resume checkpoint. ``os.replace`` is atomic on the supported platforms
+    when the temporary file is kept in the destination directory.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", newline="\n", dir=path.parent,
+            prefix=f".{path.name}.", suffix=".tmp", delete=False,
+        ) as handle:
+            temporary = Path(handle.name)
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None and temporary.exists():
+            temporary.unlink()
 
 
 def write_experiment_reports(
@@ -504,10 +528,9 @@ def write_experiment_reports(
     for index, report in enumerate(experiment.reports, start=1):
         run_html = html_file.with_name(f"{html_file.stem}-run-{index:03d}.html")
         run_files.append(write_reports(report, run_html))
-    html_file.parent.mkdir(parents=True, exist_ok=True)
-    html_file.write_text(render_experiment_html(experiment), encoding="utf-8")
-    json_file.write_text(
+    _atomic_write_text(html_file, render_experiment_html(experiment))
+    _atomic_write_text(
+        json_file,
         json.dumps(experiment.to_dict(), ensure_ascii=False, indent=2, allow_nan=False) + "\n",
-        encoding="utf-8",
     )
     return html_file, json_file, run_files

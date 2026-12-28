@@ -148,6 +148,29 @@ def test_experiment_checkpoint_round_trip_preserves_trace_and_configuration(scen
     ]
 
 
+def test_configuration_mismatches_reports_missing_recorded_fields():
+    recorded = {"model": "mock:safe"}
+    requested = {"model": "mock:safe", "timeout_seconds": 60.0}
+    assert configuration_mismatches(recorded, requested) == [
+        "timeout_seconds: recorded=<missing>, requested=60.0"
+    ]
+
+
+def test_report_reader_rejects_non_object_metadata_and_config(tmp_path):
+    metadata_path = tmp_path / "metadata.json"
+    metadata_path.write_text(json.dumps({"metadata": [], "results": []}), encoding="utf-8")
+    with pytest.raises(ValueError, match="metadata"):
+        ExperimentReport.from_json(metadata_path)
+
+    config_path = tmp_path / "config.json"
+    config_path.write_text(
+        json.dumps({"metadata": {"config": "invalid"}, "results": []}),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="config"):
+        ExperimentReport.from_json(config_path)
+
+
 def test_cli_resume_continues_checkpoint_and_reports_progress(scenarios, tmp_path, capsys):
     output = tmp_path / "resume"
     config = {
