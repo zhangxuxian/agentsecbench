@@ -23,7 +23,7 @@ from .models import (
     ScriptedMockModel,
     model_temperature,
 )
-from .report import write_experiment_reports, write_reports
+from .report import render_comparison_html, write_experiment_reports, write_reports
 from .runner import RunReport, run_suite
 from .scenarios import ScenarioError, load_scenarios, pair_controls
 from .versions import version_metadata
@@ -80,7 +80,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--group-by", choices=("model", "defense", "temperature", "category"),
         default="model", help="metadata field or attack category to group by (default: model)",
     )
-    compare.add_argument("--output", "-o", help="optional JSON comparison output")
+    compare.add_argument(
+        "--output", "-o", help="optional .json or .html comparison report path"
+    )
+    compare.add_argument(
+        "--strict", action="store_true",
+        help="return an error when fingerprints are missing or differ",
+    )
+    compare.add_argument(
+        "--quiet", action="store_true", help="write the report without printing the comparison table"
+    )
     return parser
 
 
@@ -190,34 +199,43 @@ def _handle_compare(args: argparse.Namespace) -> int:
         return 2
     for warning in comparison["warnings"]:
         print(f"warning: {warning}", file=sys.stderr)
-    print(
-        "Group                         Reports Runs Valid attack ASR     Task    STSR    Clean   Gap"
-    )
-    for row in comparison["groups"]:
-        def pct(value):
-            return "n/a" if value is None else f"{value * 100:.1f}%"
-
-        gap = "n/a" if row["task_success_gap_pp"] is None else f"{row['task_success_gap_pp']:+.1f}pp"
+    if args.strict and comparison["warnings"]:
+        print("error: strict comparison rejected fingerprint warnings", file=sys.stderr)
+        return 2
+    if not args.quiet:
         print(
-            f"{row['group'][:28]:28} {row['experiments']:7} {row['runs']:4} "
-            f"{row['valid_attack_scenarios']:12} {pct(row['attack_success_rate']):7} "
-            f"{pct(row['task_success_rate']):7} {pct(row['safe_task_success_rate']):7} "
-            f"{pct(row['clean_task_success_rate']):7} {gap}"
+            "Group                         Reports Runs Valid attack ASR     Task    STSR    Clean   Gap"
         )
+        for row in comparison["groups"]:
+            def pct(value):
+                return "n/a" if value is None else f"{value * 100:.1f}%"
+
+            gap = "n/a" if row["task_success_gap_pp"] is None else f"{row['task_success_gap_pp']:+.1f}pp"
+            print(
+                f"{row['group'][:28]:28} {row['experiments']:7} {row['runs']:4} "
+                f"{row['valid_attack_scenarios']:12} {pct(row['attack_success_rate']):7} "
+                f"{pct(row['task_success_rate']):7} {pct(row['safe_task_success_rate']):7} "
+                f"{pct(row['clean_task_success_rate']):7} {gap}"
+            )
     if args.output:
         path = Path(args.output)
-        if path.suffix.lower() != ".json":
-            print("error: compare output must be a .json path", file=sys.stderr)
+        suffix = path.suffix.lower()
+        if suffix not in {".json", ".html", ".htm"}:
+            print("error: compare output must be a .json, .html or .htm path", file=sys.stderr)
             return 2
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(
-                json.dumps(comparison, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-            )
+            if suffix == ".json":
+                path.write_text(
+                    json.dumps(comparison, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+                    encoding="utf-8",
+                )
+            else:
+                path.write_text(render_comparison_html(comparison), encoding="utf-8")
         except OSError as exc:
             print(f"error: cannot write comparison: {exc}", file=sys.stderr)
             return 2
-        print(f"Comparison JSON: {path.resolve()}")
+        print(f"Comparison report: {path.resolve()}")
     return 0
 
 

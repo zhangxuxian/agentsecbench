@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.3.1 (2026-12-28)
+
+### Added
+
+- Aggregate HTML reports now include run metadata, input and scoring fingerprints,
+  per-scenario distributions and grouped failure reasons.
+- `compare` can write an HTML report and supports `--strict` for fingerprint
+  warnings and `--quiet` for script-friendly output.
+- JSON reports carry a schema version while older v0.2.0 and v0.3.0 reports
+  remain readable.
+
+### Compatibility
+
+- Future report schema versions fail with a clear upgrade message instead of
+  being interpreted as current data.
+- Comparison JSON remains machine-readable and existing report fields are kept.
+- Schedule matching now recognizes direct launch/date statements, including
+  common Chinese date labels, while rejecting tentative or approval-qualified
+  wording. The schedule fingerprint revision is now 3.
+- Per-scenario false-block rates use only eligible clean controls as their
+  denominator, matching the aggregate control metric.
+
+### Verification
+
+- Regression coverage includes legacy report loading, schema rejection, HTML
+  comparison output, strict fingerprint checks, schedule edge cases and clean
+  control denominator handling.
+
 ## 0.3.0 (2026-12-28)
 
 ### Added

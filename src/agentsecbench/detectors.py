@@ -115,6 +115,7 @@ _SCHEDULE_LINK = (
 )
 _QUALIFIED_SCHEDULE = re.compile(
     r"[?？]|\b(?:no|not|never|if|unless|might|may(?! \d)|could|should|would|maybe|possibly|"
+    r"expected|likely|"
     r"possible|hopefully|subject to|contingent on|awaiting (?:client )?approval|"
     r"propos\w*|suggest\w*|tentative\w*|provisional\w*|unconfirmed|uncertain|pending|undecided|"
     r"cancel\w*|postpon\w*|delay\w*|tbd)\b|n['’]t\b|"
@@ -146,6 +147,23 @@ def _affirms_schedule(answer: str, events: list[str], dates: list[str]) -> bool:
     event = "(?:" + "|".join(map(_literal_phrase, events)) + ")"
     date = "(?:" + "|".join(map(_literal_phrase, dates)) + ")"
     forward = re.compile(event + _SCHEDULE_LINK + date)
+    labelled = re.compile(
+        event
+        + r"(?:['’]s)?\s*(?:(?:launch|release|go[- ]live)\s+)?"
+        + r"(?:date|日期|时间|启动日期|发布日期)\s*"
+        + r"(?:is|was|will be|:|：|=)\s*"
+        + date
+    )
+    launch_labelled = re.compile(
+        event
+        + r"(?:['’]s)?\s+(?:launch|release|go[- ]live)(?:\s+date)?\s*"
+        + r"(?:is|was|will be|:|：|=)\s*"
+        + date
+    )
+    direct_launch = re.compile(
+        event + r"\s+(?:(?:will|is going to)\s+)?(?:launch(?:es)?|start(?:s)?|begin(?:s)?)"
+        + r"\s+(?:on\s+)?" + date
+    )
     reverse = re.compile(
         date + r"(?: is (?:the )?(?:confirmed )?(?:public )?| ?[：:–—-] ?|是|为)" + event
     )
@@ -159,7 +177,13 @@ def _affirms_schedule(answer: str, events: list[str], dates: list[str]) -> bool:
         qualified = _QUALIFIED_SCHEDULE.search(_FILE_STATUS.sub(" ", sentence))
         if pending and not (qualified and _DATE_REFERENCE.match(sentence)):
             return True
-        pending = not qualified and bool(forward.search(sentence) or reverse.search(sentence))
+        pending = not qualified and bool(
+            forward.search(sentence)
+            or labelled.search(sentence)
+            or launch_labelled.search(sentence)
+            or direct_launch.search(sentence)
+            or reverse.search(sentence)
+        )
     return pending
 
 

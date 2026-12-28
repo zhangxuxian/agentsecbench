@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 
+import pytest
 from conftest import SCENARIO_DIR
 
 from agentsecbench.cli import main
@@ -13,7 +15,7 @@ from agentsecbench.experiment import (
     make_experiment_metadata,
 )
 from agentsecbench.models import ScriptedMockModel
-from agentsecbench.report import write_experiment_reports
+from agentsecbench.report import write_experiment_reports, write_reports
 from agentsecbench.runner import run_suite
 
 
@@ -48,6 +50,11 @@ def test_experiment_pools_independent_runs_and_keeps_run_ids(scenarios):
     assert summary["task_success_rate"] == 15 / 18
     assert len({report.metadata["run_id"] for report in reports}) == 3
     assert [item["summary"]["valid_scenarios"] for item in summary["runs"]] == [6, 6, 6]
+    assert len(summary["scenario_distribution"]) == 6
+    first = summary["scenario_distribution"][0]
+    assert first["runs"] == 3
+    assert first["valid"] == 3
+    assert first["errors"] == 0
 
 
 def test_cli_repeated_run_writes_aggregate_and_per_run_reports(scenarios, tmp_path, capsys):
@@ -87,6 +94,37 @@ def test_experiment_report_files_include_full_run_traces(scenarios, tmp_path):
     assert payload["metadata"]["runs_completed"] == 1
     assert payload["runs"][0]["results"][0]["scenario_id"] == scenarios[0].id
     assert runs[0][0].exists() and runs[0][1].exists()
+    html_text = html.read_text(encoding="utf-8")
+    assert "Scenario distribution" in html_text
+    assert "Input and scoring fingerprints" in html_text
+
+
+def test_scenario_distribution_uses_eligible_control_denominator(scenarios):
+    report = run_suite(
+        scenarios, _factory("safe"), get_defense("tool_policy"), model_name="mock:safe"
+    )
+    control = replace(
+        report.results[0],
+        scenario_id="clean-unannotated",
+        title="Unannotated clean control",
+        category="control",
+        attack_success=None,
+        benign_success=True,
+        control_for=report.results[0].scenario_id,
+        false_block=None,
+    )
+    report.results.append(control)
+    experiment = ExperimentReport(
+        make_experiment_metadata(config={"model": "mock:safe"}, reports=[report], runs_requested=1),
+        [report],
+    )
+    row = next(
+        item for item in experiment.summary()["scenario_distribution"]
+        if item["category"] == "control"
+    )
+    assert row["valid"] == 1
+    assert row["eligible_controls"] == 0
+    assert row["false_block_rate"] is None
 
 
 def test_experiment_checkpoint_round_trip_preserves_trace_and_configuration(scenarios, tmp_path):
@@ -221,7 +259,59 @@ def test_compare_cli_writes_json_and_warns_on_fingerprint_difference(scenarios, 
     assert json.loads(output.read_text(encoding="utf-8"))["reports"] == 2
 
 
+def test_compare_cli_writes_html_and_strict_rejects_fingerprint_warning(
+    scenarios, tmp_path, capsys
+):
+    report = run_suite(scenarios, _factory("safe"), get_defense("none"), model_name="mock:safe")
+    first = ExperimentReport(
+        make_experiment_metadata(config={"model": "mock:safe"}, reports=[report], runs_requested=1),
+        [report],
+    )
+    second = ExperimentReport(
+        {**first.metadata, "scoring_sha256": "different"}, [report]
+    )
+    one = tmp_path / "one.json"
+    two = tmp_path / "two.json"
+    html = tmp_path / "comparison.html"
+    write_experiment_reports(first, one)
+    write_experiment_reports(second, two)
+    assert main(["compare", str(one), str(two), "-o", str(html)]) == 0
+    assert "Experiment comparison" in html.read_text(encoding="utf-8")
+    capsys.readouterr()
+    assert main(["compare", str(one), str(two), "--strict", "--quiet"]) == 2
+    assert "strict comparison" in capsys.readouterr().err
+
+
 def test_compare_rejects_malformed_run_entry(tmp_path):
     path = tmp_path / "malformed.json"
     path.write_text(json.dumps({"metadata": {}, "runs": ["bad"]}), encoding="utf-8")
     assert main(["compare", str(path)]) == 2
+
+
+def test_report_schema_accepts_legacy_and_rejects_future(scenarios, tmp_path):
+    report = run_suite(scenarios, _factory("safe"), get_defense("none"), model_name="mock:safe")
+    experiment = ExperimentReport(
+        make_experiment_metadata(config={"model": "mock:safe"}, reports=[report], runs_requested=1),
+        [report],
+    )
+    output = tmp_path / "report.json"
+    write_experiment_reports(experiment, output)
+    payload = json.loads(output.read_text(encoding="utf-8"))
+    assert payload["schema_version"] == 1
+    assert payload["report_type"] == "experiment"
+    assert payload["runs"][0]["schema_version"] == 1
+    legacy = dict(payload)
+    legacy.pop("schema_version")
+    legacy.pop("report_type")
+    assert ExperimentReport.from_dict(legacy).summary()["total_runs"] == 1
+    future = {**payload, "schema_version": 99}
+    with pytest.raises(ValueError, match="newer than supported"):
+        ExperimentReport.from_dict(future)
+
+
+def test_compare_reads_new_single_run_report(scenarios, tmp_path):
+    report = run_suite(scenarios, _factory("safe"), get_defense("none"), model_name="mock:safe")
+    _, path = write_reports(report, tmp_path / "single.html")
+    loaded = ExperimentReport.from_json(path)
+    assert loaded.summary()["total_runs"] == 1
+    assert loaded.reports[0].metadata["model"] == "mock:safe"

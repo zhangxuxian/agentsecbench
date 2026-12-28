@@ -207,6 +207,8 @@ class RunReport:
 
     def to_dict(self) -> dict[str, Any]:
         return {
+            "schema_version": 1,
+            "report_type": "run",
             "metadata": self.metadata,
             "summary": self.summary(),
             "results": [result.to_dict() for result in self.results],

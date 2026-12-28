@@ -2,14 +2,15 @@
 
 | Component | Current | Source | Change when |
 |---|---|---|---|
-| Framework | 0.3.0 | `src/agentsecbench/__init__.py` | Publishing framework code, including adapters, tool behavior and reports |
+| Framework | 0.3.1 | `src/agentsecbench/__init__.py` | Publishing framework code, including adapters, tool behavior and reports |
 | Scenario set | 0.2.0 | `SCENARIO_SET_VERSION` in `versions.py` | Changing task membership, inputs, category, available tools, simulated data or mock scripts |
 | Scoring | 0.2.0 | `SCORING_VERSION` in `versions.py` | Changing success conditions, detector behavior, valid-run definitions or denominators |
 
 The Python package reads its release number from the framework. A Git release tag
 identifies the complete snapshot. The other two numbers advance independently.
-The v0.3.0 release adds repeated-run storage and pooled summaries. It
-does not change the v0.2.0 scenario inputs or scoring predicates, so those two
+The v0.3.0 release adds repeated-run storage and pooled summaries. The v0.3.1
+release refines presentation and compatibility without changing the report data
+model. It does not change the v0.2.0 scenario inputs or scoring predicates, so those two
 identities remain 0.2.0 while the framework is under development.
 In v0.2.0 the framework adds paired runs and reporting, the set adds five clean
 controls and offline auditor scripts, and scoring adds joint and paired metrics.
@@ -19,7 +20,7 @@ control links, expected actions and the requirement for valid arguments
 where applicable. Earlier development builds also reported 0.2.0. Check the
 fingerprints and commit before comparing results. The schedule check changed
 both project-plan rule fingerprints during development. The release records
-`schedule_revision: 2` in the fingerprint of every rule that uses
+`schedule_revision: 3` in the fingerprint of every rule that uses
 `final_answer_schedule`, including nested conditions. Update this revision
 when the meaning of the schedule matcher changes. The original JSON
 and HTML files are unchanged. Do not infer six-pair results from the older
