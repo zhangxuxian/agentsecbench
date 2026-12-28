@@ -48,6 +48,8 @@ to see its counts separately. Keep expected values independent of production hel
 Use `agentsecbench run --runs 3 ...` to create an aggregate report plus one
 HTML/JSON pair per independent run. The aggregate JSON keeps every full run
 under `runs` and records the shared configuration under `metadata.config`.
+Each completed run updates that checkpoint. `--resume` continues from the next
+run only when the recorded configuration matches the requested configuration.
 
 Do not call a real model API for routine code or docs changes. Only do so when
 the task explicitly requires new real-model evidence. Real runs need the

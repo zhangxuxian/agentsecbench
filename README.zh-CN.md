@@ -91,6 +91,8 @@ agentsecbench run --scenarios scenarios --model mock:safe --runs 3 `
 
 汇总 JSON 会在 `metadata.config` 中记录共同配置，在 `runs` 中保留每轮完整报告。汇总比率使用所有有效运行合并后的分母。
 
+每轮完成后都会更新汇总 checkpoint。如果执行中断，可以加上 `--resume` 继续。模型、接口地址、防护方案、温度和执行参数必须与 checkpoint 一致，否则程序会列出差异并停止恢复。
+
 **重要：** `mock:*` 只是回放场景文件里的固定脚本，用于验证安装、工具、判定器和报告链路是否正常。它们**不是真实模型**，不能把 mock 模式的数字当作真实安全评测结果。这类报告会显示 mock 警告。
 
 ### 3. 将同一任务与正常对照配对比较

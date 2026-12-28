@@ -97,6 +97,10 @@ The aggregate JSON records the shared configuration in `metadata.config`, the
 experiment ID, and all full run reports under `runs`. Aggregate rates use the
 pooled valid denominators.
 
+Each completed run updates the aggregate checkpoint. If execution is
+interrupted, repeat the command with `--resume`. The model, endpoint, defense,
+temperature and execution limits must match the checkpoint.
+
 **Important:** `mock:*` profiles replay deterministic scripts embedded in the scenario files. They verify that installation, tools, detectors, and reports work. They are **not real models**, and their numbers must not be presented as a security evaluation. Reports generated this way carry a mock-mode warning.
 
 ### 3. Compare each task with its clean control

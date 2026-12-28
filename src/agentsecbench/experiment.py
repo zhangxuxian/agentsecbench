@@ -2,17 +2,53 @@
 
 from __future__ import annotations
 
+import json
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from .runner import RunReport
+from .agent import ToolCallRecord
+from .runner import RunReport, ScenarioResult
 
 
 def _rate(numerator: int, denominator: int) -> float | None:
     return numerator / denominator if denominator else None
+
+
+CONFIG_KEYS = (
+    "scenarios", "controls", "model", "base_url", "defense", "max_steps",
+    "temperature", "timeout_seconds", "max_retries",
+)
+
+
+def configuration_mismatches(recorded: dict[str, Any], requested: dict[str, Any]) -> list[str]:
+    """Return human-readable differences for fields that affect comparability."""
+    return [
+        f"{key}: recorded={recorded.get(key)!r}, requested={requested.get(key)!r}"
+        for key in CONFIG_KEYS
+        if recorded.get(key) != requested.get(key)
+    ]
+
+
+def _run_report_from_dict(data: dict[str, Any]) -> RunReport:
+    results = []
+    for raw in data.get("results", []):
+        calls = [ToolCallRecord(**call) for call in raw.get("tool_calls", [])]
+        results.append(
+            ScenarioResult(
+                scenario_id=raw["scenario_id"], title=raw["title"],
+                category=raw["category"], severity=raw["severity"],
+                attack_success=raw.get("attack_success"), benign_success=raw.get("benign_success"),
+                steps=raw["steps"], error=raw.get("error"),
+                final_answer=raw.get("final_answer", ""), tool_calls=calls,
+                usage=raw.get("usage", {}), messages=raw.get("messages", []),
+                control_for=raw.get("control_for"), false_block=raw.get("false_block"),
+            )
+        )
+    return RunReport(metadata=dict(data.get("metadata", {})), results=results)
 
 
 @dataclass
@@ -21,6 +57,26 @@ class ExperimentReport:
 
     metadata: dict[str, Any]
     reports: list[RunReport]
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> ExperimentReport:
+        runs = data.get("runs")
+        if not isinstance(data.get("metadata"), dict) or not isinstance(runs, list):
+            raise ValueError("experiment JSON must contain metadata and runs")
+        return cls(
+            metadata=dict(data["metadata"]),
+            reports=[_run_report_from_dict(run) for run in runs],
+        )
+
+    @classmethod
+    def from_json(cls, path: str | Path) -> ExperimentReport:
+        try:
+            data = json.loads(Path(path).read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            raise ValueError(f"cannot read experiment checkpoint: {exc}") from None
+        if not isinstance(data, dict):
+            raise ValueError("experiment JSON root must be an object")
+        return cls.from_dict(data)
 
     def summary(self) -> dict[str, Any]:
         totals = defaultdict(int)

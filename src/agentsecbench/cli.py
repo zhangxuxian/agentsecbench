@@ -9,7 +9,11 @@ from pathlib import Path
 
 from . import __version__
 from .defenses import Defense, defense_names, get_defense
-from .experiment import ExperimentReport, make_experiment_metadata
+from .experiment import (
+    ExperimentReport,
+    configuration_mismatches,
+    make_experiment_metadata,
+)
 from .models import (
     ModelConfigError,
     ModelError,
@@ -54,6 +58,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run.add_argument("--limit", type=int, default=None, help="select the first N tasks before pairing")
     run.add_argument("--runs", type=int, default=1, help="independent repetitions (default: 1)")
+    run.add_argument(
+        "--resume", action="store_true",
+        help="resume a multi-run experiment from its existing aggregate JSON",
+    )
     run.add_argument("--quiet", action="store_true", help="only print the summary")
 
     lst = sub.add_parser("list", help="list scenarios in a file or directory")
@@ -182,6 +190,9 @@ def _handle_run(args: argparse.Namespace) -> int:
     if args.runs < 1:
         print("error: --runs must be at least 1", file=sys.stderr)
         return 2
+    if args.resume and args.runs == 1:
+        print("error: --resume requires --runs greater than 1", file=sys.stderr)
+        return 2
     try:
         scenarios = load_scenarios(args.scenarios)
         if args.limit:
@@ -202,8 +213,34 @@ def _handle_run(args: argparse.Namespace) -> int:
             "timeout_seconds": args.timeout,
             "max_retries": args.max_retries,
         }
-        reports = [
-            run_suite(
+        reports = []
+        experiment_metadata = None
+        if args.resume:
+            checkpoint = output if output.suffix.lower() == ".json" else output.with_suffix(".json")
+            if not checkpoint.exists():
+                print(f"error: resume checkpoint does not exist: {checkpoint}", file=sys.stderr)
+                return 2
+            existing = ExperimentReport.from_json(checkpoint)
+            mismatches = configuration_mismatches(existing.metadata.get("config", {}), config)
+            if mismatches:
+                print("warning: configuration mismatch prevents resume:", file=sys.stderr)
+                for mismatch in mismatches:
+                    print(f"  - {mismatch}", file=sys.stderr)
+                return 2
+            if len(existing.reports) > args.runs:
+                print(
+                    f"error: checkpoint already has {len(existing.reports)} runs, "
+                    f"but --runs is {args.runs}", file=sys.stderr,
+                )
+                return 2
+            reports = list(existing.reports)
+            experiment_metadata = dict(existing.metadata)
+            experiment_metadata["runs_requested"] = args.runs
+            if reports and not args.quiet:
+                print(f"Resuming: {len(reports)}/{args.runs} runs already complete", flush=True)
+
+        for index in range(len(reports) + 1, args.runs + 1):
+            current = run_suite(
                 scenarios,
                 factory,
                 defense,
@@ -213,8 +250,22 @@ def _handle_run(args: argparse.Namespace) -> int:
                 run_index=index,
                 config=config,
             )
-            for index in range(1, args.runs + 1)
-        ]
+            reports.append(current)
+            if experiment_metadata is None:
+                experiment_metadata = make_experiment_metadata(
+                    config=config, reports=reports, runs_requested=args.runs
+                )
+            experiment_metadata["runs_completed"] = len(reports)
+            checkpoint_experiment = ExperimentReport(
+                metadata=dict(experiment_metadata), reports=reports
+            )
+            if not args.quiet:
+                print(
+                    f"Progress: run {index}/{args.runs} complete "
+                    f"({current.summary()['errors']} errors)", flush=True
+                )
+            if args.runs > 1:
+                write_experiment_reports(checkpoint_experiment, output)
     except (ScenarioError, ModelConfigError, ModelError, ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -227,7 +278,9 @@ def _handle_run(args: argparse.Namespace) -> int:
             display_report = report
         else:
             experiment = ExperimentReport(
-                metadata=make_experiment_metadata(config=config, reports=reports, runs_requested=args.runs),
+                metadata=dict(experiment_metadata or make_experiment_metadata(
+                    config=config, reports=reports, runs_requested=args.runs
+                )),
                 reports=reports,
             )
             html_file, json_file, run_files = write_experiment_reports(experiment, output)

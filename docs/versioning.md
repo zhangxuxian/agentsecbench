@@ -37,6 +37,8 @@ single control.
 3. Check model, endpoint, defense, temperature, step limit, timeout, retry
    limit, errors and clean controls. A repeated experiment also records these
    values in `metadata.config` and gives every run a `run_id`.
+   Resuming a checkpoint compares these fields before adding new runs and
+   refuses to mix results with a different configuration.
    Record the provider and model revision separately. Matching fingerprints
    do not establish that two provider deployments were identical.
 

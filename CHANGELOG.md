@@ -9,6 +9,9 @@
   the per-run summaries.
 - Record the experiment configuration, including scenario and control paths,
   model, endpoint, defense, temperature, step limit, timeout and retry limit.
+- Write a checkpoint after each completed run. Resume with `--resume`; a
+  configuration mismatch stops the resume and lists the differing fields.
+- Print per-run progress unless `--quiet` is selected.
 
 ## 0.2.0 (2026-12-28)
 
