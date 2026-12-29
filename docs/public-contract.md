@@ -1,7 +1,8 @@
 # Public data contract
 
-v0.4.0 makes the input and report boundaries explicit. The contract is
-intended for local integrations and saved experiment archives.
+The v0.4 contract makes the input and report boundaries explicit and remains
+in force for v0.4.1. It is intended for local integrations and saved
+experiment archives.
 
 ## Contract versions
 
@@ -26,7 +27,7 @@ available tools, and legacy report forms.
 
 | Area | Current version | Compatibility rule |
 |---|---:|---|
-| Framework | 0.4.0 | Reported by the package and release tag |
+| Framework | 0.4.1 | Reported by the package and release tag |
 | Run and experiment JSON | 1 | The reader accepts legacy files without `schema_version` and current version 1. Future versions are rejected clearly |
 | Scenario YAML | 1 | `schema_version` is optional for legacy files. If present, it must be 1 |
 | Scenario set | 0.2.0 | Changes when scenario inputs or membership change |

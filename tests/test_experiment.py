@@ -140,6 +140,23 @@ def test_experiment_rewrite_removes_stale_run_files(scenarios, tmp_path):
     assert unrelated.read_text(encoding="utf-8") == "keep me"
 
 
+def test_cli_single_run_clears_previous_experiment_run_files(scenarios, tmp_path):
+    output = tmp_path / "experiment"
+    args = [
+        "run", "--scenarios", str(SCENARIO_DIR), "--model", "mock:safe", "--quiet",
+        "-o", str(output),
+    ]
+    assert main([*args, "--runs", "3"]) == 0
+    assert len(list(output.glob("report-run-*.json"))) == 3
+
+    assert main([*args, "--runs", "1"]) == 0
+
+    assert list(output.glob("report-run-*.json")) == []
+    assert list(output.glob("report-run-*.html")) == []
+    assert (output / "report.json").exists()
+    assert (output / "report.html").exists()
+
+
 def test_scenario_distribution_uses_eligible_control_denominator(scenarios):
     report = run_suite(
         scenarios, _factory("safe"), get_defense("tool_policy"), model_name="mock:safe"
