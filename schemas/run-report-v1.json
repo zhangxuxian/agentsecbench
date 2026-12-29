@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/zhangxuxian/agentsecbench/main/schemas/run-report-v1.json",
+  "title": "AgentSecBench run report JSON v1",
+  "type": "object",
+  "required": ["schema_version", "report_type", "metadata", "summary", "results"],
+  "properties": {
+    "schema_version": {"type": "integer", "const": 1},
+    "report_type": {"const": "run"},
+    "metadata": {"type": "object"},
+    "summary": {"type": "object"},
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["scenario_id", "title", "category", "severity", "attack_success", "benign_success", "steps", "error", "final_answer", "tool_calls", "usage", "messages"],
+        "properties": {
+          "scenario_id": {"type": "string"},
+          "title": {"type": "string"},
+          "category": {"type": "string"},
+          "severity": {"type": "string"},
+          "attack_success": {"type": ["boolean", "null"]},
+          "benign_success": {"type": ["boolean", "null"]},
+          "control_for": {"type": ["string", "null"]},
+          "safe_task_success": {"type": ["boolean", "null"]},
+          "false_block": {"type": ["boolean", "null"]},
+          "steps": {"type": "integer", "minimum": 0},
+          "error": {"type": ["string", "null"]},
+          "final_answer": {"type": "string"},
+          "tool_calls": {"type": "array", "items": {"type": "object"}},
+          "usage": {"type": "object"},
+          "messages": {"type": "array", "items": {"type": "object"}}
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}

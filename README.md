@@ -17,9 +17,10 @@ The v0.2.0 suite contains six seed attack scenarios and six clean controls. This
 
 ## Current release
 
-The v0.4.0 development line makes the CLI, report JSON, and scenario YAML
+AgentSecBench v0.4.0 makes the CLI, report JSON, and scenario YAML
 compatibility contract explicit. `agentsecbench contract` prints the supported
-contract versions. The v0.3.3 release remains the latest published release.
+contract versions. This release also adds `agentsecbench validate` and
+versioned JSON Schema files for the v1 formats.
 
 Validate an input before using it in automation:
 
@@ -93,7 +94,8 @@ Use an explicit HTTPS endpoint for remote providers and keep API keys in environ
 - [Chinese README](README.zh-CN.md)
 - [Versioning and compatibility](docs/versioning.md)
 - [Public data contract](docs/public-contract.md)
-- [v0.4.0 development notes](docs/releases/v0.4.0.md)
+- [JSON Schema files](schemas/)
+- [v0.4.0 release notes](docs/releases/v0.4.0.md)
 - [v0.3.3 release notes](docs/releases/v0.3.3.md)
 - [v0.3.2 release notes](docs/releases/v0.3.2.md)
 - [v0.3.1 release notes](docs/releases/v0.3.1.md)

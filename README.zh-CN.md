@@ -17,8 +17,9 @@ v0.2.0 包含 6 个种子攻击场景和 6 个正常对照。这是小规模回�
 
 ## 当前版本
 
-当前正在开发 v0.4.0，重点是明确 CLI、报告 JSON 和场景 YAML 的兼容性契约。
-运行 `agentsecbench contract` 可以查看机器可读的契约版本。当前最新正式发布版本仍是 v0.3.3。
+AgentSecBench v0.4.0 明确了 CLI、报告 JSON 和场景 YAML 的兼容性契约。
+运行 `agentsecbench contract` 可以查看机器可读的契约版本。这一版本还增加了
+`agentsecbench validate` 和 v1 格式的 JSON Schema 文件。
 
 可以在接入自动化前先校验输入：
 
@@ -88,8 +89,9 @@ agentsecbench compare reports/safe-r3/report.json reports/strict-r3/report.json 
 
 - [English README](README.md)
 - [版本管理与兼容性](docs/versioning.md)
-- [公开数据契约](docs/public-contract.md)
-- [v0.4.0 开发说明](docs/releases/v0.4.0.zh-CN.md)
+- [公开数据契约](docs/public-contract.zh-CN.md)
+- [JSON Schema 文件](schemas/)
+- [v0.4.0 版本说明](docs/releases/v0.4.0.zh-CN.md)
 - [v0.3.3 版本说明](docs/releases/v0.3.3.zh-CN.md)
 - [v0.3.2 版本说明](docs/releases/v0.3.2.zh-CN.md)
 - [v0.3.1 版本说明](docs/releases/v0.3.1.zh-CN.md)

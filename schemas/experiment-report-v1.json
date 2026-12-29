@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/zhangxuxian/agentsecbench/main/schemas/experiment-report-v1.json",
+  "title": "AgentSecBench experiment report JSON v1",
+  "type": "object",
+  "required": ["schema_version", "report_type", "metadata", "summary", "runs"],
+  "properties": {
+    "schema_version": {"type": "integer", "const": 1},
+    "report_type": {"const": "experiment"},
+    "metadata": {"type": "object"},
+    "summary": {"type": "object"},
+    "runs": {
+      "type": "array",
+      "items": {"$ref": "run-report-v1.json"}
+    }
+  },
+  "additionalProperties": true
+}
