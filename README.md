@@ -21,6 +21,13 @@ The v0.4.0 development line makes the CLI, report JSON, and scenario YAML
 compatibility contract explicit. `agentsecbench contract` prints the supported
 contract versions. The v0.3.3 release remains the latest published release.
 
+Validate an input before using it in automation:
+
+```bash
+agentsecbench validate scenarios
+agentsecbench validate reports/experiment.json --kind report --format json
+```
+
 ## Metrics
 
 | Metric | Meaning | Direction |
@@ -65,9 +72,12 @@ agentsecbench compare reports/safe-r3/report.json reports/strict-r3/report.json 
   --group-by model --output reports/model-comparison.json
 ```
 
-The compare command warns when scenario or scoring fingerprints differ. Category groups report attack-side metrics because clean controls have no attack category.
+The compare command warns when scenario or scoring fingerprints differ, or when
+reports in the same group use different run settings. Category groups report
+attack-side metrics because clean controls have no attack category.
 
-Write a standalone HTML comparison report or fail when fingerprints are missing or different.
+Write a standalone HTML comparison report or fail when compatibility warnings
+are present.
 
 ```bash
 agentsecbench compare reports/safe-r3/report.json reports/strict-r3/report.json \

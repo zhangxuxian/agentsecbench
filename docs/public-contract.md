@@ -7,6 +7,11 @@ intended for local integrations and saved experiment archives.
 
 Run `agentsecbench contract` to print the machine-readable values.
 
+Use `agentsecbench validate PATH` before importing an archive or running an
+integration. The command validates scenario YAML, single-run JSON, aggregate
+experiment JSON, and comparison JSON. Add `--format json` for an automation-
+friendly result. A validation failure returns exit code 2.
+
 | Area | Current version | Compatibility rule |
 |---|---:|---|
 | Framework | 0.4.0 | Reported by the package and release tag |
@@ -26,6 +31,14 @@ The report fingerprints remain the authority for comparability. A matching
 framework version alone does not make two runs comparable. Compare the
 scenario and scoring fingerprints, model configuration, defense, temperature,
 limits, and error counts before pooling results.
+
+The `validate` command checks the report type, schema version, required report
+containers, and scenario result shape. It does not re-run a model or recompute
+historical model outputs.
+
+The `compare` command warns when reports in the same group use different model,
+defense, temperature, limit, timeout, retry, or framework settings. `--strict`
+turns these compatibility warnings into a non-zero exit status.
 
 ## Scenario YAML
 

@@ -39,6 +39,10 @@ CONFIG_KEYS = (
     "scenarios", "controls", "model", "base_url", "defense", "max_steps",
     "temperature", "timeout_seconds", "max_retries",
 )
+COMPARABILITY_KEYS = (
+    "agentsecbench_version", "scenario_set_version", "scoring_version", "model",
+    "base_url", "defense", "max_steps", "temperature", "timeout_seconds", "max_retries",
+)
 
 
 def configuration_mismatches(recorded: dict[str, Any], requested: dict[str, Any]) -> list[str]:
@@ -352,6 +356,23 @@ def compare_experiments(
         warnings.append("one or more reports lack scenario or scoring fingerprints")
     if len(identities) > 1:
         warnings.append("reports use different scenario or scoring fingerprints")
+    for value, members in groups.items():
+        if len(members) < 2:
+            continue
+        for key in COMPARABILITY_KEYS:
+            if key == group_by:
+                continue
+            values = set()
+            for member in members:
+                config = member.metadata.get("config", {})
+                if not isinstance(config, dict):
+                    config = {}
+                recorded = member.metadata.get(key, config.get(key))
+                values.add(repr(recorded))
+            if len(values) > 1:
+                warnings.append(
+                    f"reports in {group_by} group {value!r} use different {key} settings"
+                )
     return {
         "schema_version": REPORT_SCHEMA_VERSION,
         "report_type": "comparison",

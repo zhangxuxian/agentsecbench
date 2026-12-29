@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from . import __version__
+from .contract import validate_path
 from .defenses import Defense, defense_names, get_defense
 from .experiment import (
     ExperimentReport,
@@ -92,6 +93,18 @@ def build_parser() -> argparse.ArgumentParser:
         "--quiet", action="store_true", help="write the report without printing the comparison table"
     )
     sub.add_parser("contract", help="print the supported public data contract")
+    validate = sub.add_parser(
+        "validate", help="validate scenario YAML or JSON reports against the public contract"
+    )
+    validate.add_argument("paths", nargs="+", help="scenario directory/file or JSON report path")
+    validate.add_argument(
+        "--kind", choices=("auto", "scenario", "report"), default="auto",
+        help="input kind to validate (default: infer from the path)",
+    )
+    validate.add_argument(
+        "--format", choices=("text", "json"), default="text",
+        help="validation result format (default: text)",
+    )
     return parser
 
 
@@ -243,6 +256,31 @@ def _handle_compare(args: argparse.Namespace) -> int:
 
 def _handle_contract() -> int:
     print(json.dumps(contract_metadata(), ensure_ascii=False, indent=2, sort_keys=True))
+    return 0
+
+
+def _handle_validate(args: argparse.Namespace) -> int:
+    try:
+        results = [validate_path(path, kind=args.kind) for path in args.paths]
+    except (OSError, UnicodeError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if args.format == "json":
+        print(json.dumps({"valid": True, "items": results}, ensure_ascii=False, indent=2))
+    else:
+        for item in results:
+            if item["kind"] == "scenario":
+                print(f"valid scenario input: {item['path']} ({item['scenario_count']} scenario(s))")
+            elif item["report_type"] == "comparison":
+                print(
+                    f"valid comparison report: {item['path']} "
+                    f"(schema {item['schema_version']}, {item['groups']} group(s))"
+                )
+            else:
+                print(
+                    f"valid {item['report_type']} report: {item['path']} "
+                    f"(schema {item['schema_version']}, {item['runs']} run(s))"
+                )
     return 0
 
 
@@ -414,5 +452,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _handle_compare(args)
     if args.command == "contract":
         return _handle_contract()
+    if args.command == "validate":
+        return _handle_validate(args)
     parser.print_help()
     return 2

@@ -20,6 +20,13 @@ v0.2.0 包含 6 个种子攻击场景和 6 个正常对照。这是小规模回�
 当前正在开发 v0.4.0，重点是明确 CLI、报告 JSON 和场景 YAML 的兼容性契约。
 运行 `agentsecbench contract` 可以查看机器可读的契约版本。当前最新正式发布版本仍是 v0.3.3。
 
+可以在接入自动化前先校验输入：
+
+```bash
+agentsecbench validate scenarios
+agentsecbench validate reports/experiment.json --kind report --format json
+```
+
 ## 指标
 
 | 指标 | 含义 | 方向 |
@@ -64,9 +71,9 @@ agentsecbench compare reports/safe-r3/report.json reports/strict-r3/report.json 
   --group-by model --output reports/model-comparison.json
 ```
 
-比较时如果场景或评分指纹不同，命令会发出警告。按类别分组只汇总攻击侧指标，因为正常对照没有攻击类别。
+比较时如果场景或评分指纹不同，或同一分组中的运行设置不一致，命令会发出警告。按类别分组只汇总攻击侧指标，因为正常对照没有攻击类别。
 
-生成独立的 HTML 比较报告，或者在指纹缺失或不一致时让命令失败。
+生成独立的 HTML 比较报告，或者在存在兼容性警告时让命令失败。
 
 ```bash
 agentsecbench compare reports/safe-r3/report.json reports/strict-r3/report.json \
