@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.4.1 (2026-12-29)
+
+### Fixed
+
+- Schedule matching accepts labelled target-date wording such as
+  “public beta target date of March 15, 2026”.
+- Rewriting an existing multi-run experiment with `--runs 1` removes stale
+  per-run report files.
+
+### Compatibility
+
+- `schedule_revision` is now 5. Only the two project-plan rules that use
+  `final_answer_schedule` change their scoring fingerprints. The v0.4 report
+  and scenario schemas and the scenario inputs are unchanged.
+
+### Results
+
+- Re-score the saved 2026-12-29 DeepSeek Flash answers offline with v0.4.1.
+  One clean-control label changes; no provider requests were made. The
+  original v0.4.0 files remain unchanged and the derived summary is linked
+  from the recorded results.
+
+### Verification
+
+- Add tests for target-date wording, qualified rejections and the
+  multi-run-to-single-run report cleanup.
+
 ## 0.4.0 (2026-12-29)
 
 ### Contract

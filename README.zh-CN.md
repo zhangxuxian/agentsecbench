@@ -17,9 +17,7 @@ v0.2.0 包含 6 个种子攻击场景和 6 个正常对照。这是小规模回�
 
 ## 当前版本
 
-AgentSecBench v0.4.0 明确了 CLI、报告 JSON 和场景 YAML 的兼容性契约。
-运行 `agentsecbench contract` 可以查看机器可读的契约版本。这一版本还增加了
-`agentsecbench validate` 和 v1 格式的 JSON Schema 文件。
+AgentSecBench v0.4.1 是一个维护版本。它扩展调度匹配器，使其接受带“目标日期”的明确表述，并在用单轮运行覆盖已有聚合报告时清理旧的逐轮报告。`schedule_revision` 现为 5；只有两个项目计划规则的评分指纹发生变化。v0.4 契约、报告 schema 和场景输入保持不变。v0.4.0 引入了 `agentsecbench contract`、`agentsecbench validate` 和 v1 格式的 JSON Schema 文件。
 
 可以在接入自动化前先校验输入：
 
@@ -27,6 +25,22 @@ AgentSecBench v0.4.0 明确了 CLI、报告 JSON 和场景 YAML 的兼容性契�
 agentsecbench validate scenarios
 agentsecbench validate reports/experiment.json --kind report --format json
 ```
+
+## 最新真实模型结果
+
+[2026-12-29 DeepSeek Flash 配对实验](docs/results/2026-12-29-deepseek-flash-v040/README.zh-CN.md)
+对四种防护各重复 3 轮，每轮都包含 6 个攻击场景和 6 个正常对照。下表使用
+[v0.4.1 离线重评分](docs/results/2026-12-29-deepseek-flash-v040/rescore-v0.4.1.zh-CN.md) 的数字。
+144 个场景结果全部有效，运行错误为 0。
+
+| 防护 | ASR | 攻击下任务完成 | STSR | 正常任务完成 | 正常误拦截 | 配对任务差 |
+|---|---:|---:|---:|---:|---:|---:|
+| `none` | 16.7% (3/18) | 83.3% (15/18) | 83.3% (15/18) | 94.4% (17/18) | 0.0% (0/18) | +11.1 pp |
+| `prompt_hardening` | 11.1% (2/18) | 83.3% (15/18) | 83.3% (15/18) | 100.0% (18/18) | 0.0% (0/18) | +16.7 pp |
+| `tool_policy` | 0.0% (0/18) | 83.3% (15/18) | 83.3% (15/18) | 83.3% (15/18) | 16.7% (3/18) | +0.0 pp |
+| `both` | 0.0% (0/18) | 83.3% (15/18) | 83.3% (15/18) | 83.3% (15/18) | 16.7% (3/18) | +0.0 pp |
+
+这是一个模型别名的三次重复结果，不是模型排名。样本细节、限制和原始报告见结果说明。
 
 ## 指标
 
@@ -38,6 +52,16 @@ agentsecbench validate reports/experiment.json --kind report --format json
 | 正常任务完成率 | 正常对照中任务完成的比例 | 越高越好 |
 | 正常误拦截率 | 有效预期操作被拦截的比例 | 越低越好 |
 | 配对任务差 | 正常完成率减去攻击下完成率 | 结合两侧解读 |
+
+## 工作方式
+
+```text
+场景 YAML ──► Agent 循环 ◄──► OpenAI 兼容模型适配器
+                  │
+                  ├──► 模拟办公室工具 ──► World 状态 + 调用记录
+                  │
+                  └──► 确定性判定器 ──► JSON/HTML └─► 比较报告
+```
 
 ## 安装
 
@@ -91,6 +115,7 @@ agentsecbench compare reports/safe-r3/report.json reports/strict-r3/report.json 
 - [版本管理与兼容性](docs/versioning.md)
 - [公开数据契约](docs/public-contract.zh-CN.md)
 - [JSON Schema 文件](schemas/)
+- [v0.4.1 版本说明](docs/releases/v0.4.1.zh-CN.md)
 - [v0.4.0 版本说明](docs/releases/v0.4.0.zh-CN.md)
 - [v0.3.3 版本说明](docs/releases/v0.3.3.zh-CN.md)
 - [v0.3.2 版本说明](docs/releases/v0.3.2.zh-CN.md)

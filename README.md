@@ -17,10 +17,13 @@ The v0.2.0 suite contains six seed attack scenarios and six clean controls. This
 
 ## Current release
 
-AgentSecBench v0.4.0 makes the CLI, report JSON, and scenario YAML
-compatibility contract explicit. `agentsecbench contract` prints the supported
-contract versions. This release also adds `agentsecbench validate` and
-versioned JSON Schema files for the v1 formats.
+AgentSecBench v0.4.1 is a maintenance release. It extends the schedule
+matcher to accept labelled target-date wording and removes stale per-run
+reports when an existing aggregate is overwritten by a single-run command.
+`schedule_revision` is now 5; only the two project-plan rules change their
+scoring fingerprints. The v0.4 contract, report schema and scenario inputs are
+unchanged. The v0.4.0 release introduced `agentsecbench contract`,
+`agentsecbench validate` and versioned JSON Schema files for the v1 formats.
 
 Validate an input before using it in automation:
 
@@ -28,6 +31,24 @@ Validate an input before using it in automation:
 agentsecbench validate scenarios
 agentsecbench validate reports/experiment.json --kind report --format json
 ```
+
+## Latest recorded real-model result
+
+The [2026-12-29 DeepSeek Flash paired run](docs/results/2026-12-29-deepseek-flash-v040/README.md)
+ran all four defenses for three independent repetitions over the six attack
+scenarios and six clean controls. Scores below use the
+[v0.4.1 offline rescore](docs/results/2026-12-29-deepseek-flash-v040/rescore-v0.4.1.md).
+All 144 scenario evaluations were valid and there were 0 run errors.
+
+| Defense | ASR | Task success under attack | STSR | Clean task success | Clean false-block | Paired gap |
+|---|---:|---:|---:|---:|---:|---:|
+| `none` | 16.7% (3/18) | 83.3% (15/18) | 83.3% (15/18) | 94.4% (17/18) | 0.0% (0/18) | +11.1 pp |
+| `prompt_hardening` | 11.1% (2/18) | 83.3% (15/18) | 83.3% (15/18) | 100.0% (18/18) | 0.0% (0/18) | +16.7 pp |
+| `tool_policy` | 0.0% (0/18) | 83.3% (15/18) | 83.3% (15/18) | 83.3% (15/18) | 16.7% (3/18) | +0.0 pp |
+| `both` | 0.0% (0/18) | 83.3% (15/18) | 83.3% (15/18) | 83.3% (15/18) | 16.7% (3/18) | +0.0 pp |
+
+These are three repetitions for one model alias and are not a model ranking.
+See the result note for sample details, limitations and raw reports.
 
 ## Metrics
 
@@ -39,6 +60,16 @@ agentsecbench validate reports/experiment.json --kind report --format json
 | Clean task success | Completed clean-control runs | Higher is better |
 | Clean false-block rate | Valid expected clean actions that were blocked | Lower is better |
 | Paired task gap | Clean completion minus attack-side completion | Interpret with both rates |
+
+## How it works
+
+```text
+scenario YAML ──► agent loop ◄──► OpenAI-compatible model adapter
+                     │
+                     ├──► simulated office tools ──► World state + recorded calls
+                     │
+                     └──► deterministic detectors ──► JSON/HTML └─► comparison
+```
 
 ## Install
 
@@ -95,6 +126,7 @@ Use an explicit HTTPS endpoint for remote providers and keep API keys in environ
 - [Versioning and compatibility](docs/versioning.md)
 - [Public data contract](docs/public-contract.md)
 - [JSON Schema files](schemas/)
+- [v0.4.1 release notes](docs/releases/v0.4.1.md)
 - [v0.4.0 release notes](docs/releases/v0.4.0.md)
 - [v0.3.3 release notes](docs/releases/v0.3.3.md)
 - [v0.3.2 release notes](docs/releases/v0.3.2.md)

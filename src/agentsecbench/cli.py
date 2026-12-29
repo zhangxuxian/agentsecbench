@@ -25,7 +25,12 @@ from .models import (
     ScriptedMockModel,
     model_temperature,
 )
-from .report import render_comparison_html, write_experiment_reports, write_reports
+from .report import (
+    _remove_stale_run_reports,
+    render_comparison_html,
+    write_experiment_reports,
+    write_reports,
+)
 from .runner import RunReport, run_suite
 from .scenarios import ScenarioError, load_scenarios, pair_controls
 from .versions import contract_metadata, version_metadata
@@ -402,6 +407,7 @@ def _handle_run(args: argparse.Namespace) -> int:
         if args.runs == 1:
             report = reports[0]
             html_file, json_file = write_reports(report, output)
+            _remove_stale_run_reports(html_file, 0)
             run_files = []
             display_report = report
         else:
