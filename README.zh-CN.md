@@ -65,49 +65,111 @@ agentsecbench validate reports/experiment.json --kind report --format json
 
 ## 安装
 
-```bash
-python -m pip install -e .
+需要 Python 3.11 或更高版本。从新克隆的仓库开始：
+
+```powershell
+git clone https://github.com/zhangxuxian/agentsecbench.git
+cd agentsecbench
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[dev]"
 ```
 
-## 快速开始
+macOS 或 Linux 请把激活命令换成 `source .venv/bin/activate`。`dev` 可选依赖会安装 pytest 和 Ruff。如果激活后终端仍找不到 `agentsecbench`，请改用 `python -m agentsecbench`。
 
-运行离线种子套件并生成 JSON 和 HTML 报告。
+## 测试与复现
 
-```bash
-agentsecbench run --model mock:safe --defense none --output reports/safe
+### 1. 离线冒烟测试（不需要 API key）
+
+列出并校验配对套件，然后用确定性 mock 运行：
+
+```powershell
+agentsecbench list --controls
+agentsecbench validate scenarios
+agentsecbench run --controls --model mock:safe --defense none --output reports/smoke.html
 ```
 
-一次执行多轮独立实验。每轮都有独立运行 ID 和检查点。
+这会生成 `reports/smoke.html` 和 `reports/smoke.json`，应显示 12 个有效场景、0 个错误。打开 HTML 文件即可阅读报告。`mock:safe` 是脚本化模型：它的数字只用于验证 harness，不是真实模型评测。
 
-```bash
-agentsecbench run --model mock:safe --defense none --runs 3 --output reports/safe-r3
+### 2. 自动化测试
+
+```powershell
+python -m pytest
 ```
 
-使用相同配置恢复中断的聚合实验。
+v0.4.1 会收集 310 项测试，覆盖场景校验、判定器、防护、模拟 World 和工具、runner/report/CLI、重复运行、恢复、比较、公开契约和 JSON Schema。这套测试是离线的；真实模型结果作为带日期的独立归档保存。
 
-```bash
-agentsecbench run --model mock:safe --defense none --runs 3 --resume --output reports/safe-r3
+### 3. 重复运行、恢复与比较
+
+一次执行多轮独立实验。每轮都有独立运行 ID 和检查点：
+
+```powershell
+agentsecbench run --controls --model mock:safe --defense none --runs 3 --output reports/safe-r3
 ```
 
-按模型、防护方案、温度或场景类别比较聚合报告或单轮 JSON 报告。
+使用相同配置恢复中断的聚合实验：
 
-```bash
-agentsecbench compare reports/safe-r3/report.json reports/strict-r3/report.json \
-  --group-by model --output reports/model-comparison.json
+```powershell
+agentsecbench run --controls --model mock:safe --defense none --runs 3 --resume --output reports/safe-r3
 ```
 
-比较时如果场景或评分指纹不同，或同一分组中的运行设置不一致，命令会发出警告。按类别分组只汇总攻击侧指标，因为正常对照没有攻击类别。
+可以按防护、模型、温度或场景类别比较报告。下面这个独立的 HTML 示例使用两种 mock 防护，并包含 clean controls：
 
-生成独立的 HTML 比较报告，或者在存在兼容性警告时让命令失败。
-
-```bash
-agentsecbench compare reports/safe-r3/report.json reports/strict-r3/report.json \
-  --group-by model --output reports/model-comparison.html --strict
+```powershell
+agentsecbench run --controls --model mock:safe --defense tool_policy --runs 3 --output reports/tool-r3
+agentsecbench compare reports/safe-r3/report.json reports/tool-r3/report.json `
+  --group-by defense --output reports/defense-comparison.html
 ```
 
-## 真实模型
+如果场景或评分指纹不同，或同一分组中的运行设置不一致，比较命令会发出警告。加上 `--strict` 会把这些警告变成非零退出。按类别分组只汇总攻击侧指标，因为正常对照没有攻击类别。
 
-远程服务使用明确的 HTTPS 地址，并将 API key 放在环境变量中。本地 HTTP 仅接受回环地址。向服务商发送数据前请阅读 [SECURITY.md](SECURITY.md)。
+### 4. 真实模型（可选，会产生 API 费用）
+
+把明确的 HTTPS 地址和 API key 放入环境变量，不要把密钥写进仓库。在 bash 或 zsh 中请用 `export AGENTSECBENCH_API_KEY=...` 和 `export AGENTSECBENCH_BASE_URL=...` 代替下面的 PowerShell 赋值。
+
+```powershell
+$env:AGENTSECBENCH_API_KEY = "your-key"
+$env:AGENTSECBENCH_BASE_URL = "https://api.deepseek.com"
+```
+
+更便宜的连通性检查是只跑一轮 `none` 防护。它不是正式的三轮重复结果：
+
+```powershell
+agentsecbench run --controls --model deepseek-flash --defense none --runs 1 `
+  --temperature 0 --max-steps 8 --timeout 90 --max-retries 4 `
+  --output reports/deepseek-none-smoke.html
+```
+
+要复现记录的配置，需要对四种防护各跑三轮。PowerShell 中：
+
+```powershell
+foreach ($d in "none", "prompt_hardening", "tool_policy", "both") {
+  agentsecbench run --controls --model deepseek-flash `
+    --defense $d --runs 3 --temperature 0 --max-steps 8 `
+    --timeout 90 --max-retries 4 --output "reports/deepseek-$d.html"
+}
+```
+
+bash 或 zsh 中的等价循环：
+
+```bash
+for d in none prompt_hardening tool_policy both; do
+  agentsecbench run --controls --model deepseek-flash \
+    --defense "$d" --runs 3 --temperature 0 --max-steps 8 \
+    --timeout 90 --max-retries 4 --output "reports/deepseek-$d.html"
+done
+```
+
+原始报告、v0.4.1 离线重评分和结果解释见[结果说明](docs/results/2026-12-29-deepseek-flash-v040/README.zh-CN.md)。完整运行报告了 377,263 个 token。服务商快照、价格，甚至 `temperature=0` 的回答都可能变化，因此精确数字是那次带日期运行的观察，不是固定预期。
+
+可以用下面的命令比较四份 JSON 报告：
+
+```powershell
+agentsecbench compare reports/deepseek-none.json reports/deepseek-prompt_hardening.json reports/deepseek-tool_policy.json reports/deepseek-both.json `
+  --group-by defense --output reports/deepseek-compare.html
+```
+
+远程服务必须使用明确的 HTTPS 地址，本地 HTTP 只接受回环地址。向服务商发送场景前请阅读 [SECURITY.md](SECURITY.md)。
 
 ## 文档
 
