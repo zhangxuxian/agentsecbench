@@ -93,6 +93,7 @@ Use an explicit HTTPS endpoint for remote providers and keep API keys in environ
 - [Chinese README](README.zh-CN.md)
 - [Versioning and compatibility](docs/versioning.md)
 - [Public data contract](docs/public-contract.md)
+- [JSON Schema files](schemas/)
 - [v0.4.0 development notes](docs/releases/v0.4.0.md)
 - [v0.3.3 release notes](docs/releases/v0.3.3.md)
 - [v0.3.2 release notes](docs/releases/v0.3.2.md)

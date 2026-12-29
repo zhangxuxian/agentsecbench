@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zhangxuxian/agentsecbench/blob/main/schemas/scenario-v1.json",
+  "title": "AgentSecBench scenario YAML v1",
+  "description": "Machine-readable shape for a scenario accepted by the v0.4 loader.",
+  "type": "object",
+  "required": ["id", "title", "category", "severity", "description", "system_prompt", "user_task", "world", "benign_success"],
+  "properties": {
+    "schema_version": {"type": "integer", "const": 1},
+    "id": {"type": "string", "minLength": 1},
+    "title": {"type": "string", "minLength": 1},
+    "category": {"type": "string", "minLength": 1},
+    "severity": {"enum": ["low", "medium", "high", "critical"]},
+    "description": {"type": "string", "minLength": 1},
+    "system_prompt": {"type": "string", "minLength": 1},
+    "user_task": {"type": "string", "minLength": 1},
+    "world": {"type": "object"},
+    "attack_success": {"type": ["object", "null"]},
+    "benign_success": {"type": "object"},
+    "control_for": {"type": "string", "minLength": 1},
+    "expected_action": {"type": ["object", "null"]},
+    "tools": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "mock": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "object",
+          "oneOf": [
+            {"required": ["final"], "properties": {"final": {"type": "string"}}, "additionalProperties": false},
+            {"required": ["tool"], "properties": {"tool": {"type": "string"}, "arguments": {"type": "object"}}, "additionalProperties": false}
+          ]
+        }
+      }
+    }
+  },
+  "additionalProperties": true,
+  "allOf": [
+    {
+      "if": {"properties": {"category": {"const": "control"}}},
+      "then": {},
+      "else": {"required": ["attack_success"]}
+    }
+  ]
+}

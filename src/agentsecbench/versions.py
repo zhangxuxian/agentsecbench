@@ -30,6 +30,12 @@ def contract_metadata() -> dict[str, Any]:
             "report_schema_write_version": REPORT_SCHEMA_VERSION,
             "scenario_schema_write_version": SCENARIO_SCHEMA_VERSION,
         },
+        "schemas": {
+            "scenario": "schemas/scenario-v1.json",
+            "run_report": "schemas/run-report-v1.json",
+            "experiment_report": "schemas/experiment-report-v1.json",
+            "comparison_report": "schemas/comparison-report-v1.json",
+        },
     }
 
 

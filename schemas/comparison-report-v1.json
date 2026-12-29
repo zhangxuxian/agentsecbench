@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zhangxuxian/agentsecbench/blob/main/schemas/comparison-report-v1.json",
+  "title": "AgentSecBench comparison report JSON v1",
+  "type": "object",
+  "required": ["schema_version", "report_type", "group_by", "reports", "warnings", "groups"],
+  "properties": {
+    "schema_version": {"type": "integer", "const": 1},
+    "report_type": {"const": "comparison"},
+    "group_by": {"enum": ["model", "defense", "temperature", "category"]},
+    "reports": {"type": "integer", "minimum": 1},
+    "warnings": {"type": "array", "items": {"type": "string"}},
+    "groups": {"type": "array", "items": {"type": "object"}}
+  },
+  "additionalProperties": true
+}

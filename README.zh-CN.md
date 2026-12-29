@@ -88,7 +88,8 @@ agentsecbench compare reports/safe-r3/report.json reports/strict-r3/report.json 
 
 - [English README](README.md)
 - [版本管理与兼容性](docs/versioning.md)
-- [公开数据契约](docs/public-contract.md)
+- [公开数据契约](docs/public-contract.zh-CN.md)
+- [JSON Schema 文件](schemas/)
 - [v0.4.0 开发说明](docs/releases/v0.4.0.zh-CN.md)
 - [v0.3.3 版本说明](docs/releases/v0.3.3.zh-CN.md)
 - [v0.3.2 版本说明](docs/releases/v0.3.2.zh-CN.md)

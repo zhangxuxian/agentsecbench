@@ -12,6 +12,18 @@ integration. The command validates scenario YAML, single-run JSON, aggregate
 experiment JSON, and comparison JSON. Add `--format json` for an automation-
 friendly result. A validation failure returns exit code 2.
 
+The repository also publishes JSON Schema descriptions for the current v1
+shapes. They are documentation and integration aids. The Python validator is
+the compatibility authority because it also checks scenario conditions,
+available tools, and legacy report forms.
+
+| Schema | File |
+|---|---|
+| Scenario YAML | [`schemas/scenario-v1.json`](../schemas/scenario-v1.json) |
+| Run report | [`schemas/run-report-v1.json`](../schemas/run-report-v1.json) |
+| Experiment report | [`schemas/experiment-report-v1.json`](../schemas/experiment-report-v1.json) |
+| Comparison report | [`schemas/comparison-report-v1.json`](../schemas/comparison-report-v1.json) |
+
 | Area | Current version | Compatibility rule |
 |---|---:|---|
 | Framework | 0.4.0 | Reported by the package and release tag |
