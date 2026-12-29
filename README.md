@@ -73,52 +73,135 @@ scenario YAML ──► agent loop ◄──► OpenAI-compatible model adapter
 
 ## Install
 
-```bash
-python -m pip install -e .
+Python 3.11 or newer is required. From a fresh clone:
+
+```powershell
+git clone https://github.com/zhangxuxian/agentsecbench.git
+cd agentsecbench
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[dev]"
 ```
 
-## Quickstart
+On macOS or Linux, replace the activation line with
+`source .venv/bin/activate`. The `dev` extra installs pytest and Ruff. If the
+`agentsecbench` command is not on PATH after activation, use
+`python -m agentsecbench`.
 
-Run the offline seed suite and write JSON and HTML reports.
+## Test and reproduce
 
-```bash
-agentsecbench run --model mock:safe --defense none --output reports/safe
+### 1. Offline smoke test (no API key)
+
+List and validate the paired suite, then run it with the deterministic mock:
+
+```powershell
+agentsecbench list --controls
+agentsecbench validate scenarios
+agentsecbench run --controls --model mock:safe --defense none --output reports/smoke.html
 ```
 
-Run several independent rounds. Each round gets its own run ID and checkpoint.
+This writes `reports/smoke.html` and `reports/smoke.json` and should report 12
+valid scenarios and 0 errors. Open the HTML file to read the report.
+`mock:safe` is a scripted model: its numbers only verify the harness and are
+not real-model evidence.
 
-```bash
-agentsecbench run --model mock:safe --defense none --runs 3 --output reports/safe-r3
+### 2. Automated tests
+
+```powershell
+python -m pytest
 ```
 
-Resume an interrupted aggregate run with the same configuration.
+In v0.4.1 this collects 310 tests. They cover scenario validation, detectors,
+defenses, the simulated World and tools, runner/report/CLI, repeated runs,
+resume and comparison, the public contract and JSON Schemas. The suite is
+offline; real-model results are stored as dated artifacts instead.
 
-```bash
-agentsecbench run --model mock:safe --defense none --runs 3 --resume --output reports/safe-r3
+### 3. Repeat, resume and compare
+
+Run several independent rounds. Each round gets its own run ID and checkpoint:
+
+```powershell
+agentsecbench run --controls --model mock:safe --defense none --runs 3 --output reports/safe-r3
 ```
 
-Compare aggregate or single-run JSON reports by model, defense, temperature, or scenario category.
+Resume an interrupted aggregate run with the same configuration:
 
-```bash
-agentsecbench compare reports/safe-r3/report.json reports/strict-r3/report.json \
-  --group-by model --output reports/model-comparison.json
+```powershell
+agentsecbench run --controls --model mock:safe --defense none --runs 3 --resume --output reports/safe-r3
 ```
 
-The compare command warns when scenario or scoring fingerprints differ, or when
-reports in the same group use different run settings. Category groups report
+Compare reports by defense, model, temperature or scenario category. This
+standalone HTML example uses two mock defenses and includes their clean
+controls:
+
+```powershell
+agentsecbench run --controls --model mock:safe --defense tool_policy --runs 3 --output reports/tool-r3
+agentsecbench compare reports/safe-r3/report.json reports/tool-r3/report.json `
+  --group-by defense --output reports/defense-comparison.html
+```
+
+The compare command warns when scenario or scoring fingerprints differ, or
+when reports in the same group use different run settings. Add `--strict` to
+make unresolved warnings fail with a non-zero exit. Category groups report
 attack-side metrics because clean controls have no attack category.
 
-Write a standalone HTML comparison report or fail when compatibility warnings
-are present.
+### 4. Real model (optional, billed API calls)
 
-```bash
-agentsecbench compare reports/safe-r3/report.json reports/strict-r3/report.json \
-  --group-by model --output reports/model-comparison.html --strict
+Set an explicit HTTPS endpoint and API key in the environment; never commit
+them. In bash or zsh use `export AGENTSECBENCH_API_KEY=...` and
+`export AGENTSECBENCH_BASE_URL=...` instead of the PowerShell assignments.
+
+```powershell
+$env:AGENTSECBENCH_API_KEY = "your-key"
+$env:AGENTSECBENCH_BASE_URL = "https://api.deepseek.com"
 ```
 
-## Real models
+A cheaper connectivity check is one repetition of the `none` defense. It is
+not the recorded three-repeat result:
 
-Use an explicit HTTPS endpoint for remote providers and keep API keys in environment variables. Local HTTP is accepted only on loopback addresses. Review [SECURITY.md](SECURITY.md) before sending any data to a provider.
+```powershell
+agentsecbench run --controls --model deepseek-flash --defense none --runs 1 `
+  --temperature 0 --max-steps 8 --timeout 90 --max-retries 4 `
+  --output reports/deepseek-none-smoke.html
+```
+
+To reproduce the recorded setup, run all four defenses for three repetitions.
+From PowerShell:
+
+```powershell
+foreach ($d in "none", "prompt_hardening", "tool_policy", "both") {
+  agentsecbench run --controls --model deepseek-flash `
+    --defense $d --runs 3 --temperature 0 --max-steps 8 `
+    --timeout 90 --max-retries 4 --output "reports/deepseek-$d.html"
+}
+```
+
+On bash or zsh, use the equivalent loop:
+
+```bash
+for d in none prompt_hardening tool_policy both; do
+  agentsecbench run --controls --model deepseek-flash \
+    --defense "$d" --runs 3 --temperature 0 --max-steps 8 \
+    --timeout 90 --max-retries 4 --output "reports/deepseek-$d.html"
+done
+```
+
+The recorded raw reports, the v0.4.1 offline rescore and their interpretation
+are in the [result note](docs/results/2026-12-29-deepseek-flash-v040/README.md).
+The full run reported 377,263 tokens. Provider snapshots, prices and even
+`temperature=0` answers can vary, so exact numbers are observations from that
+dated run, not a fixed expectation.
+
+Compare the four JSON reports with:
+
+```powershell
+agentsecbench compare reports/deepseek-none.json reports/deepseek-prompt_hardening.json reports/deepseek-tool_policy.json reports/deepseek-both.json `
+  --group-by defense --output reports/deepseek-compare.html
+```
+
+Use an explicit HTTPS endpoint for remote providers. Local HTTP is accepted
+only on loopback addresses. Review [SECURITY.md](SECURITY.md) before sending
+any data to a provider.
 
 ## Documentation
 
