@@ -27,7 +27,7 @@ from .models import (
 from .report import render_comparison_html, write_experiment_reports, write_reports
 from .runner import RunReport, run_suite
 from .scenarios import ScenarioError, load_scenarios, pair_controls
-from .versions import version_metadata
+from .versions import contract_metadata, version_metadata
 
 
 def _pct(value: float | None) -> str:
@@ -91,6 +91,7 @@ def build_parser() -> argparse.ArgumentParser:
     compare.add_argument(
         "--quiet", action="store_true", help="write the report without printing the comparison table"
     )
+    sub.add_parser("contract", help="print the supported public data contract")
     return parser
 
 
@@ -237,6 +238,11 @@ def _handle_compare(args: argparse.Namespace) -> int:
             print(f"error: cannot write comparison: {exc}", file=sys.stderr)
             return 2
         print(f"Comparison report: {path.resolve()}")
+    return 0
+
+
+def _handle_contract() -> int:
+    print(json.dumps(contract_metadata(), ensure_ascii=False, indent=2, sort_keys=True))
     return 0
 
 
@@ -406,5 +412,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _handle_run(args)
     if args.command == "compare":
         return _handle_compare(args)
+    if args.command == "contract":
+        return _handle_contract()
     parser.print_help()
     return 2

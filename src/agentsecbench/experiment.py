@@ -12,8 +12,7 @@ from uuid import uuid4
 
 from .agent import ToolCallRecord
 from .runner import RunReport, ScenarioResult
-
-REPORT_SCHEMA_VERSION = 1
+from .versions import REPORT_SCHEMA_VERSION
 
 
 def _validate_schema(data: dict[str, Any], *, expected_type: str | None = None) -> None:

@@ -2,7 +2,7 @@
 
 | Component | Current | Source | Change when |
 |---|---|---|---|
-| Framework | 0.3.3 | `src/agentsecbench/__init__.py` | Publishing framework code, including adapters, tool behavior and reports |
+| Framework | 0.4.0-dev | `src/agentsecbench/__init__.py` | Publishing framework code, including adapters, tool behavior and reports |
 | Scenario set | 0.2.0 | `SCENARIO_SET_VERSION` in `versions.py` | Changing task membership, inputs, category, available tools, simulated data or mock scripts |
 | Scoring | 0.2.0 | `SCORING_VERSION` in `versions.py` | Changing success conditions, detector behavior, valid-run definitions or denominators |
 
@@ -17,6 +17,8 @@ identities remain 0.2.0 while the framework is under development. The v0.3.3
 maintenance release extends the schedule matcher and removes stale per-run
 files when an aggregate experiment is rewritten; the report schema is
 unchanged.
+The v0.4.0 development line documents the public CLI, report JSON and scenario
+YAML contract. See the [public data contract](public-contract.md).
 In v0.2.0 the framework adds paired runs and reporting, the set adds five clean
 controls and offline auditor scripts, and scoring adds joint and paired metrics.
 The six original inputs retain their v0.1.1 fingerprints. Task rules changed

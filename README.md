@@ -17,7 +17,9 @@ The v0.2.0 suite contains six seed attack scenarios and six clean controls. This
 
 ## Current release
 
-The v0.3.3 maintenance release extends schedule wording coverage, removes stale per-run files when an aggregate experiment is rewritten, and publishes the original Kimi K3 clean-control reports. `schedule_revision` is 4; only the two project-plan rules change their scoring fingerprints. The report schema and scenario inputs are unchanged.
+The v0.4.0 development line makes the CLI, report JSON, and scenario YAML
+compatibility contract explicit. `agentsecbench contract` prints the supported
+contract versions. The v0.3.3 release remains the latest published release.
 
 ## Metrics
 
@@ -80,6 +82,8 @@ Use an explicit HTTPS endpoint for remote providers and keep API keys in environ
 
 - [Chinese README](README.zh-CN.md)
 - [Versioning and compatibility](docs/versioning.md)
+- [Public data contract](docs/public-contract.md)
+- [v0.4.0 development notes](docs/releases/v0.4.0.md)
 - [v0.3.3 release notes](docs/releases/v0.3.3.md)
 - [v0.3.2 release notes](docs/releases/v0.3.2.md)
 - [v0.3.1 release notes](docs/releases/v0.3.1.md)

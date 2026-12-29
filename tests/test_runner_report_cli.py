@@ -130,6 +130,14 @@ def test_cli_list_and_run(scenarios, tmp_path, capsys):
     assert "mock mode" in stdout
 
 
+def test_cli_contract_reports_supported_versions(capsys):
+    assert main(["contract"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["report_schema_version"] == 1
+    assert payload["scenario_schema_version"] == 1
+    assert payload["compatibility"]["legacy_report_schema_version"] == 0
+
+
 def test_cli_rejects_zero_steps(tmp_path, capsys):
     code = main(
         [

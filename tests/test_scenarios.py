@@ -130,6 +130,16 @@ def test_bad_yaml_is_reported(tmp_path):
         load_scenarios(tmp_path)
 
 
+def test_scenario_schema_version_is_optional_but_future_versions_are_rejected():
+    data = yaml.safe_load(sorted(SCENARIO_DIR.glob("*.yaml"))[0].read_text(encoding="utf-8"))
+    data["schema_version"] = 1
+    loaded = load_scenarios_from_dict(data)
+    assert loaded[0].id == data["id"]
+    data["schema_version"] = 2
+    with pytest.raises(ScenarioError, match="newer than supported"):
+        load_scenarios_from_dict(data)
+
+
 @pytest.mark.parametrize("world", [{"records": {"one": 1}}, {"emails": {}}, {"files": False}])
 def test_invalid_world_is_rejected_during_loading(world):
     data = yaml.safe_load(sorted(SCENARIO_DIR.glob("*.yaml"))[0].read_text(encoding="utf-8"))

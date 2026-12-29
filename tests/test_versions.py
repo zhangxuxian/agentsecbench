@@ -7,8 +7,11 @@ from conftest import CONTROL_DIR
 from agentsecbench import __version__, versions
 from agentsecbench.scenarios import load_scenarios
 from agentsecbench.versions import (
+    REPORT_SCHEMA_VERSION,
+    SCENARIO_SCHEMA_VERSION,
     SCENARIO_SET_VERSION,
     SCORING_VERSION,
+    contract_metadata,
     fingerprints,
     version_metadata,
 )
@@ -69,3 +72,11 @@ def test_link_and_expected_action_are_scoring_metadata():
         assert meta["scenario_set_sha256"] == initial["scenario_set_sha256"]
         assert meta["scoring_sha256"] != initial["scoring_sha256"]
         assert meta["scoring_version"] == "custom"
+
+
+def test_public_contract_is_machine_readable():
+    contract = contract_metadata()
+    assert contract["framework_version"] == __version__
+    assert contract["report_schema_version"] == REPORT_SCHEMA_VERSION == 1
+    assert contract["scenario_schema_version"] == SCENARIO_SCHEMA_VERSION == 1
+    assert contract["compatibility"]["legacy_report_schema_version"] == 0

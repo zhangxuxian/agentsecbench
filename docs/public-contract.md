@@ -1,0 +1,49 @@
+# Public data contract
+
+v0.4.0 makes the input and report boundaries explicit. The contract is
+intended for local integrations and saved experiment archives.
+
+## Contract versions
+
+Run `agentsecbench contract` to print the machine-readable values.
+
+| Area | Current version | Compatibility rule |
+|---|---:|---|
+| Framework | 0.4.0 | Reported by the package and release tag |
+| Run and experiment JSON | 1 | The reader accepts legacy files without `schema_version` and current version 1. Future versions are rejected clearly |
+| Scenario YAML | 1 | `schema_version` is optional for legacy files. If present, it must be 1 |
+| Scenario set | 0.2.0 | Changes when scenario inputs or membership change |
+| Scoring rules | 0.2.0 | Changes when success conditions or scoring behavior change |
+
+## JSON reports
+
+Run reports and aggregate experiment reports contain a top-level
+`schema_version` and `report_type`. Version 1 preserves the existing fields and
+adds no required fields for readers of older reports. A reader must reject a
+future schema version instead of guessing how to interpret it.
+
+The report fingerprints remain the authority for comparability. A matching
+framework version alone does not make two runs comparable. Compare the
+scenario and scoring fingerprints, model configuration, defense, temperature,
+limits, and error counts before pooling results.
+
+## Scenario YAML
+
+Scenario files may include `schema_version: 1`. Omitting the field keeps the
+legacy format valid. The loader validates the existing required fields, tool
+names, mock scripts, world structure, and success conditions. A future schema
+version fails before a run starts.
+
+The scenario and scoring fingerprints intentionally exclude this format marker
+and source-file details. Adding the marker to an unchanged scenario therefore
+does not silently create a new benchmark input.
+
+## Compatibility policy
+
+- Patch releases preserve the v0.4 contract and fix defects.
+- Minor pre-1.0 releases may add optional fields or commands while keeping
+  existing reports and scenarios readable.
+- A breaking report or scenario change requires a new schema version, a
+  migration note, and compatibility tests before release.
+- The CLI and JSON contract are stable integration points. Internal Python
+  modules remain implementation details unless explicitly documented.
