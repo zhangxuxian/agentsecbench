@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.0 (planned)
+
+### Contract
+
+- Add `agentsecbench contract` for machine-readable public contract versions.
+- Centralize report schema versioning and accept optional `schema_version: 1` in
+  scenario YAML while rejecting future versions before a run starts.
+- Document CLI, report JSON, scenario YAML and compatibility policy in the
+  public data contract guide.
+- Add `agentsecbench validate` with text and JSON output for scenario and report
+  preflight checks.
+- Warn about inconsistent run settings within comparison groups, with
+  `--strict` support for automation.
+
 ## 0.3.3 (2026-12-28)
 
 ### Fixed

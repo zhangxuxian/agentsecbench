@@ -12,8 +12,7 @@ from uuid import uuid4
 
 from .agent import ToolCallRecord
 from .runner import RunReport, ScenarioResult
-
-REPORT_SCHEMA_VERSION = 1
+from .versions import REPORT_SCHEMA_VERSION
 
 
 def _validate_schema(data: dict[str, Any], *, expected_type: str | None = None) -> None:
@@ -39,6 +38,10 @@ def _rate(numerator: int, denominator: int) -> float | None:
 CONFIG_KEYS = (
     "scenarios", "controls", "model", "base_url", "defense", "max_steps",
     "temperature", "timeout_seconds", "max_retries",
+)
+COMPARABILITY_KEYS = (
+    "agentsecbench_version", "scenario_set_version", "scoring_version", "model",
+    "base_url", "defense", "max_steps", "temperature", "timeout_seconds", "max_retries",
 )
 
 
@@ -353,6 +356,23 @@ def compare_experiments(
         warnings.append("one or more reports lack scenario or scoring fingerprints")
     if len(identities) > 1:
         warnings.append("reports use different scenario or scoring fingerprints")
+    for value, members in groups.items():
+        if len(members) < 2:
+            continue
+        for key in COMPARABILITY_KEYS:
+            if key == group_by:
+                continue
+            values = set()
+            for member in members:
+                config = member.metadata.get("config", {})
+                if not isinstance(config, dict):
+                    config = {}
+                recorded = member.metadata.get(key, config.get(key))
+                values.add(repr(recorded))
+            if len(values) > 1:
+                warnings.append(
+                    f"reports in {group_by} group {value!r} use different {key} settings"
+                )
     return {
         "schema_version": REPORT_SCHEMA_VERSION,
         "report_type": "comparison",

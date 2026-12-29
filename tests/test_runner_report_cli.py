@@ -130,6 +130,44 @@ def test_cli_list_and_run(scenarios, tmp_path, capsys):
     assert "mock mode" in stdout
 
 
+def test_cli_contract_reports_supported_versions(capsys):
+    assert main(["contract"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["report_schema_version"] == 1
+    assert payload["scenario_schema_version"] == 1
+    assert payload["compatibility"]["legacy_report_schema_version"] == 0
+
+
+def test_cli_validate_scenarios_and_report(tmp_path, capsys):
+    assert main(["validate", "--kind", "scenario", str(SCENARIO_DIR)]) == 0
+    assert "valid scenario input" in capsys.readouterr().out
+
+    output = tmp_path / "report.json"
+    assert main([
+        "run", "--scenarios", str(SCENARIO_DIR), "--model", "mock:safe",
+        "--output", str(output), "--quiet",
+    ]) == 0
+    capsys.readouterr()
+    assert main(["validate", "--kind", "report", "--format", "json", str(output)]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["valid"] is True
+    assert payload["items"][0]["report_type"] == "run"
+    assert payload["items"][0]["schema_version"] == 1
+
+    comparison = tmp_path / "comparison.json"
+    assert main(["compare", str(output), str(output), "--quiet", "-o", str(comparison)]) == 0
+    capsys.readouterr()
+    assert main(["validate", "--kind", "report", str(comparison)]) == 0
+    assert "valid comparison report" in capsys.readouterr().out
+
+
+def test_cli_validate_rejects_future_report_schema(tmp_path, capsys):
+    path = tmp_path / "future.json"
+    path.write_text(json.dumps({"schema_version": 99, "report_type": "run"}), encoding="utf-8")
+    assert main(["validate", str(path)]) == 2
+    assert "newer than supported" in capsys.readouterr().err
+
+
 def test_cli_rejects_zero_steps(tmp_path, capsys):
     code = main(
         [

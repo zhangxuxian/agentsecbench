@@ -9,11 +9,28 @@ from importlib.resources import files
 from typing import Any
 
 from . import __version__
-from .scenarios import Scenario
+from .scenarios import SCENARIO_SCHEMA_VERSION, Scenario
 
 SCENARIO_SET_VERSION = "0.2.0"
 SCORING_VERSION = "0.2.0"
 SCHEDULE_REVISION = 4
+REPORT_SCHEMA_VERSION = 1
+
+
+def contract_metadata() -> dict[str, Any]:
+    """Return the stable, machine-readable public contract versions."""
+    return {
+        "framework_version": __version__,
+        "report_schema_version": REPORT_SCHEMA_VERSION,
+        "scenario_schema_version": SCENARIO_SCHEMA_VERSION,
+        "scenario_set_version": SCENARIO_SET_VERSION,
+        "scoring_version": SCORING_VERSION,
+        "compatibility": {
+            "legacy_report_schema_version": 0,
+            "report_schema_write_version": REPORT_SCHEMA_VERSION,
+            "scenario_schema_write_version": SCENARIO_SCHEMA_VERSION,
+        },
+    }
 
 
 def _digest(data: Any) -> str:

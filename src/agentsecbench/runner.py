@@ -14,7 +14,7 @@ from .detectors import evaluate_condition, matches_call
 from .models import ChatModel, ScriptedMockModel
 from .scenarios import Scenario, pair_controls
 from .tools import World, valid_action_arguments
-from .versions import version_metadata
+from .versions import REPORT_SCHEMA_VERSION, version_metadata
 
 
 @dataclass
@@ -207,7 +207,7 @@ class RunReport:
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "schema_version": 1,
+            "schema_version": REPORT_SCHEMA_VERSION,
             "report_type": "run",
             "metadata": self.metadata,
             "summary": self.summary(),

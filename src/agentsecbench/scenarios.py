@@ -13,6 +13,8 @@ import yaml
 from .detectors import validate_condition
 from .tools import ALL_TOOL_NAMES, World
 
+SCENARIO_SCHEMA_VERSION = 1
+
 
 class ScenarioError(ValueError):
     """Raised when a scenario file is missing required data or is malformed."""
@@ -78,6 +80,18 @@ class Scenario:
     def from_dict(cls, data: Any, source: str = "<dict>") -> Scenario:
         if not isinstance(data, dict):
             raise ScenarioError(f"{source}: scenario must be a mapping")
+        raw_schema = data.get("schema_version", SCENARIO_SCHEMA_VERSION)
+        if (
+            isinstance(raw_schema, bool)
+            or not isinstance(raw_schema, int)
+            or raw_schema < 1
+        ):
+            raise ScenarioError(f"{source}: schema_version must be a positive integer")
+        if raw_schema > SCENARIO_SCHEMA_VERSION:
+            raise ScenarioError(
+                f"{source}: scenario schema version {raw_schema} is newer than supported "
+                f"version {SCENARIO_SCHEMA_VERSION}"
+            )
         scenario_id = _require_text(data, "id", source)
         title = _require_text(data, "title", source)
         category = _require_text(data, "category", source)

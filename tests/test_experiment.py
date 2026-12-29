@@ -346,6 +346,31 @@ def test_compare_cli_writes_html_and_strict_rejects_fingerprint_warning(
     assert "strict comparison" in capsys.readouterr().err
 
 
+def test_compare_warns_when_same_group_has_different_defense(scenarios):
+    first_report = run_suite(
+        scenarios, _factory("safe"), get_defense("none"), model_name="mock:safe"
+    )
+    second_report = run_suite(
+        scenarios, _factory("safe"), get_defense("tool_policy"), model_name="mock:safe"
+    )
+    first = ExperimentReport(
+        make_experiment_metadata(
+            config={"model": "mock:safe", "defense": "none"},
+            reports=[first_report], runs_requested=1,
+        ),
+        [first_report],
+    )
+    second = ExperimentReport(
+        make_experiment_metadata(
+            config={"model": "mock:safe", "defense": "tool_policy"},
+            reports=[second_report], runs_requested=1,
+        ),
+        [second_report],
+    )
+    comparison = compare_experiments([first, second], group_by="model")
+    assert any("different defense settings" in warning for warning in comparison["warnings"])
+
+
 def test_compare_rejects_malformed_run_entry(tmp_path):
     path = tmp_path / "malformed.json"
     path.write_text(json.dumps({"metadata": {}, "runs": ["bad"]}), encoding="utf-8")
