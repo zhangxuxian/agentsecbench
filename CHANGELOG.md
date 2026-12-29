@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 (planned)
+## 0.4.0 (2026-12-29)
 
 ### Contract
 

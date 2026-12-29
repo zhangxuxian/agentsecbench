@@ -25,6 +25,10 @@ def test_public_schema_catalog_is_valid_json_and_versioned():
         path = SCHEMA_DIR / filename
         payload = json.loads(path.read_text(encoding="utf-8"))
         assert payload["$schema"].endswith("2020-12/schema")
+        assert payload["$id"] == (
+            "https://raw.githubusercontent.com/zhangxuxian/agentsecbench/main/"
+            f"schemas/{filename}"
+        )
         assert payload["title"].startswith("AgentSecBench")
         assert payload["properties"]["schema_version"]["const"] == 1
         assert contract["schemas"][name] == f"schemas/{filename}"
@@ -61,3 +65,9 @@ def test_report_schemas_share_the_same_v1_envelope():
         assert {"schema_version", "report_type"} <= set(schema["properties"])
         assert schema["properties"]["report_type"]["const"] == report_type
         assert set(schema["required"]) >= {"schema_version", "report_type"}
+
+    experiment = json.loads(
+        (SCHEMA_DIR / "experiment-report-v1.json").read_text(encoding="utf-8")
+    )
+    reference = experiment["properties"]["runs"]["items"]["$ref"]
+    assert (SCHEMA_DIR / reference).is_file()

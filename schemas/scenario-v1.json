@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/zhangxuxian/agentsecbench/blob/main/schemas/scenario-v1.json",
+  "$id": "https://raw.githubusercontent.com/zhangxuxian/agentsecbench/main/schemas/scenario-v1.json",
   "title": "AgentSecBench scenario YAML v1",
   "description": "Machine-readable shape for a scenario accepted by the v0.4 loader.",
   "type": "object",

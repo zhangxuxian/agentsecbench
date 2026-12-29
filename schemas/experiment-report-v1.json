@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/zhangxuxian/agentsecbench/blob/main/schemas/experiment-report-v1.json",
+  "$id": "https://raw.githubusercontent.com/zhangxuxian/agentsecbench/main/schemas/experiment-report-v1.json",
   "title": "AgentSecBench experiment report JSON v1",
   "type": "object",
   "required": ["schema_version", "report_type", "metadata", "summary", "runs"],
