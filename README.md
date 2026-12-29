@@ -102,6 +102,7 @@ Use an explicit HTTPS endpoint for remote providers and keep API keys in environ
 - [v0.3.0 release notes](docs/releases/v0.3.0.md)
 - [Release notes](docs/releases/)
 - [Recorded results](docs/results/)
+- [2026-12-29 DeepSeek Flash paired run (v0.4.0)](docs/results/2026-12-29-deepseek-flash-v040/README.md)
 - [Adding scenarios](docs/adding-scenarios.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)

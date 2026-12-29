@@ -98,6 +98,7 @@ agentsecbench compare reports/safe-r3/report.json reports/strict-r3/report.json 
 - [v0.3.0 版本说明](docs/releases/v0.3.0.zh-CN.md)
 - [版本说明](docs/releases/)
 - [记录的实验结果](docs/results/)
+- [2026-12-29 DeepSeek Flash 配对实验（v0.4.0）](docs/results/2026-12-29-deepseek-flash-v040/README.zh-CN.md)
 - [新增场景](docs/adding-scenarios.md)
 - [贡献指南](CONTRIBUTING.md)
 - [安全策略](SECURITY.md)

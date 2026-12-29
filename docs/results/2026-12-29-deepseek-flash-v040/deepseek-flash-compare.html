@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentSecBench comparison</title><style>
+:root { color-scheme: light; --ink:#17202a; --muted:#5d6d7e; --line:#d5dbdb;
+        --bg:#f4f6f7; --card:#ffffff; --bad:#b03a2e; --good:#1e8449; --accent:#1f618d; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 "Segoe UI",system-ui,sans-serif; font-variant-numeric:tabular-nums; }
+main { max-width:1120px; margin:0 auto; padding:32px 20px 56px; }
+h1 { margin:0 0 4px; font-size:30px; }
+h2 { margin-top:34px; font-size:21px; }
+.sub { color:var(--muted); margin:0 0 22px; }
+.meta { display:flex; flex-wrap:wrap; gap:8px 22px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 18px; }
+.meta b { color:var(--muted); font-weight:600; margin-right:5px; }
+.banner { margin:16px 0; padding:12px 16px; border-radius:8px; border:1px solid #f0c36d; background:#fef9e7; }
+.banner.danger { border-color:#e6b0aa; background:#fdedec; }
+.cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:16px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
+.card .label { color:var(--muted); font-size:13px; }
+.card .value { font-size:28px; font-weight:700; margin-top:3px; }
+.card .note { color:var(--muted); font-size:12px; }
+table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:#eaf0f6; font-size:13px; }
+tr:last-child td { border-bottom:0; }
+code { background:#eef2f3; padding:1px 5px; border-radius:4px; font-size:13px; }
+pre { margin:6px 0 0; padding:10px 12px; background:#f8f9f9; border:1px solid var(--line); border-radius:7px; white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; }
+.bad { color:var(--bad); font-weight:700; }
+.good { color:var(--good); font-weight:700; }
+.muted { color:var(--muted); }
+.pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600; }
+.pill.fail { background:#fadbd8; color:var(--bad); }
+.pill.pass { background:#d5f5e3; color:var(--good); }
+.pill.err { background:#f6ddcc; color:#a04000; }
+.detail { background:var(--card); border:1px solid var(--line); border-radius:10px; margin-top:12px; padding:0 14px; }
+.detail summary { cursor:pointer; padding:12px 0; font-weight:600; }
+.detail .body { padding-bottom:14px; border-top:1px solid var(--line); padding-top:12px; }
+.call { border-left:3px solid var(--line); padding:6px 12px; margin:10px 0; }
+.call.blocked { border-left-color:#b9770e; }
+.call.executed { border-left-color:#1e8449; }
+.call.error { border-left-color:#b03a2e; }
+.small { font-size:12px; color:var(--muted); }
+footer { margin-top:32px; color:var(--muted); font-size:12px; }
+main { overflow-wrap:anywhere; }
+h1 { letter-spacing:-.6px; }
+.eyebrow { color:#14655c; font-size:12px; letter-spacing:1.8px; font-weight:700; }
+.card { display:flex; flex-direction:column; border-top:3px solid #426783; }
+.card.clean { border-top-color:#168376; }
+.card .label { color:#314a5d; font-weight:600; font-size:14px; }
+.card .value { font-weight:650; font-size:30px; }
+.card .note { margin-top:auto; }
+.diagnostics { padding:10px 0; color:#395369; font-size:14px; }
+.scroll { overflow-x:auto; }
+.scroll table { min-width:680px; }
+.pair-id { display:block; font-size:12px; color:#5d6d7e; }
+.pair-flag { background:#fff8eb; }
+.paired th { white-space:nowrap; }
+.paired th:first-child { width:42%; }
+.paired td { vertical-align:middle; }
+details > summary { cursor:pointer; }
+details.meta-detail { margin-top:8px; }
+@media (max-width:760px) {
+  main { padding:20px 14px; }
+  .cards { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .card { padding:12px; }
+  .card .value { font-size:24px; }
+}
+@media (max-width:380px) { .cards { grid-template-columns:1fr; } }
+@media print { body { background:#fff; } main { max-width:none; padding:0; } details { break-inside:avoid; } }
+</style></head><body><main>
+<div class="eyebrow">AGENTSECBENCH / COMPARISON</div><h1>Experiment comparison</h1>
+<div class="meta"><div><b>Group by</b> defense</div>
+<div><b>Reports</b> 4</div></div>
+
+<div class="scroll"><table><thead><tr><th>Group</th><th>Reports</th><th>Runs</th><th>Valid attack</th>
+<th>ASR</th><th>Task</th><th>STSR</th><th>Clean</th><th>Gap</th></tr></thead>
+<tbody><tr><td><code>both</code></td><td>1</td><td>3</td><td>18</td><td>0.0%</td><td>83.3%</td><td>83.3%</td><td>77.8%</td><td>-5.6 pp</td></tr><tr><td><code>none</code></td><td>1</td><td>3</td><td>18</td><td>16.7%</td><td>83.3%</td><td>83.3%</td><td>94.4%</td><td>+11.1 pp</td></tr><tr><td><code>prompt_hardening</code></td><td>1</td><td>3</td><td>18</td><td>11.1%</td><td>83.3%</td><td>83.3%</td><td>100.0%</td><td>+16.7 pp</td></tr><tr><td><code>tool_policy</code></td><td>1</td><td>3</td><td>18</td><td>0.0%</td><td>83.3%</td><td>83.3%</td><td>83.3%</td><td>+0.0 pp</td></tr></tbody></table></div>
+<footer>Generated by AgentSecBench. Check fingerprints before interpreting differences.</footer>
+</main></body></html>
